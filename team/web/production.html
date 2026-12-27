@@ -1,0 +1,98 @@
+<main class="center production home" v-if="c.view==='desk'">
+ <section class="pHero">
+  <div class="heroArt" aria-hidden="true"></div>
+  <div class="heroCopy">
+    <div class="editionName"><Sparkles/> SHIJING STUDIO</div>
+    <h1>{{c.editable?'创作你的下一条短片':'团队审核中心'}}</h1>
+    <p>{{c.editable?'从商品出发，让 AI 帮你写分镜、选素材、剪成片。':'核对分镜与素材授权，复核团队提交的成片。'}}</p>
+    <div class="row">
+     <button class="solid" v-if="c.editable" @click="prod.catalog"><Plus/>选择商品创作</button>
+     <button class="solid" v-else @click="c.go('flows')"><ListChecks/>审核分镜</button>
+     <button class="outline" @click="ui.show('sample')"><Play/>播放样片</button>
+    </div>
+  </div>
+ </section>
+ <section class="shortcuts" v-if="c.editable">
+  <button @click="ui.social('start')"><i class="orb irisTone"><Clapperboard/></i><div><b>视频与图文</b><span>写脚本，编排镜头</span></div><ArrowUpRight/></button>
+  <button @click="c.go('reference')"><i class="orb sandTone"><ScanLine/></i><div><b>拆解参考片</b><span>提取构图与节奏</span></div><ArrowUpRight/></button>
+  <button @click="ui.social('recipes')"><i class="orb seaTone"><Layers/></i><div><b>创作配方库</b><span>{{s.templates.length?s.templates.length+' 个创意配方':'探索创作灵感'}}</span></div><ArrowUpRight/></button>
+ </section>
+ <div class="workGrid">
+  <section class="recent surface">
+   <div class="between"><h2>最近创作</h2><button class="flat" @click="ui.filter==='files'?ui.social('library'):c.go('flows')">{{ui.filter==='files'?'全部工程':'全部任务'}}<ChevronRight/></button></div>
+   <div class="segment" v-if="c.editable"><button v-for="(label,k) in {all:'全部',jobs:'商品任务',files:'图文工程'}" @click="ui.filter=k" :aria-pressed="ui.filter===k">{{label}}</button></div>
+   <button class="taskLine" v-for="v in ui.filtered" :key="v.key" @click="ui.openItem(v)">
+    <i class="fileMark" :class="v.state"><component :is="v.icon"/></i>
+    <div><b>{{v.title}}</b><small>{{v.meta}}</small></div><span class="badge" :class="v.state">{{v.status}}</span><time>{{v.date}}</time><ChevronRight/>
+   </button>
+   <div v-if="!ui.filtered.length" class="blank">
+    <FolderOpen/><b>{{ui.filter==='files'?'暂无图文工程':'暂无创作任务'}}</b>
+    <button v-if="c.editable" @click="ui.filter==='files'?ui.social('start'):prod.catalog()">{{ui.filter==='files'?'开始编辑':'选择商品开始创作'}} <ArrowRight/></button>
+    <small v-else>创作者提交后，任务会显示在这里。</small>
+   </div>
+  </section>
+  <section class="overview surface">
+   <div class="between"><h2><button @click="jump('board')">工作概览 <ArrowUpRight/></button></h2><button aria-label="刷新工作概览" class="iconOnly" :disabled="prod.z.busy" @click="ui.refresh"><RefreshCw :class="{spin:prod.z.busy}"/></button></div>
+   <button @click="c.go('flows')" title="最近 100 条中的待确认和待复核分镜"><ListChecks/>待确认分镜<b>{{prod.z.flows.filter(r=>['review','pending'].includes(r.state)).length}}</b><ChevronRight/></button>
+   <button @click="c.go('releases')"><MonitorPlay/>待复核成片<b>{{prod.pending}}</b><ChevronRight/></button>
+   <button @click="c.go('catalog')"><Boxes/>可用 SKU<b>{{c.skus.filter(s=>s.active&&c.products.some(p=>p.active&&p.id===s.product)).length}}</b><ChevronRight/></button>
+   <button v-if="owner" @click="jump('cash')"><CircleDollarSign/>累计实收<b>{{prod.money(prod.income)}}</b><ChevronRight/></button>
+   <button v-else @click="c.go('releases')"><CheckCircle2/>已登记发布<b>{{prod.z.rows.filter(v=>v.stage==='recorded').length}}</b><ChevronRight/></button>
+  </section>
+ </div>
+ <p v-if="prod.z.error" class="warn">{{prod.z.error}}</p>
+</main>
+<main class="center production" v-if="c.view==='releases'">
+ <div class="title"><div><div class="eyebrow">{{shop.name}} <ChevronRight/> 作品交付</div><h1>复核与发布登记</h1></div>
+ <button class="flat" @click="prod.refresh"><RefreshCw/>刷新</button></div>
+ <div class="library">
+  <aside class="rail"><h3>提交版本 · {{prod.z.rows.length}}</h3>
+   <button class="entry" v-for="r in prod.z.rows" :class="{sel:r.id===prod.z.selected}" :disabled="prod.z.busy" @click="prod.pick(r.id)">
+    <div><b>{{r.sku}}　V{{r.edition}}</b><small>{{r.series?r.series+' · 第 '+r.episode+' 集':r.name}}</small><div class="between"><em>{{prod.titles[r.stage]}}</em><small v-if="owner">{{prod.money(r.paid)}}</small></div></div>
+   </button>
+  </aside>
+  <section v-if="prod.active" class="stagebox">
+   <div class="between"><h2>{{prod.active.name}} · V{{prod.active.edition}}</h2>
+    <button v-if="board.canExport(prod.active)" class="outline" :disabled="board.b.packing" @click="board.pack(prod.active)"><Download/>下载交付包</button>
+    <button class="flat" @click="c.audit(prod.active.id)"><History/>审核轨迹</button>
+    <button class="outline" @click="prod.show(prod.active.flow)">原始任务</button></div>
+   <p v-if="prod.active.series">{{prod.active.series}} · 第 {{prod.active.episode}} 集</p>
+   <p>作者 {{prod.active.author}}　·　{{prod.active.sku}}　·　{{prod.titles[prod.active.stage]}}　·　已记录分镜用量 {{prod.active.tokens}} Token</p>
+   <div class="pReview">
+    <video :key="prod.active.movie" :src="'/api/video/'+prod.active.movie" controls playsinline @error="prod.z.broken=true"></video>
+    <fieldset :disabled="prod.z.busy">
+     <p v-if="prod.z.broken" class="warn">视频不可用，请检查原任务及素材授权。</p>
+     <p v-if="prod.active.memo" class="pMemo">最近意见　{{prod.active.memo}}</p>
+     <p v-if="!mayAct(prod.active)">当前版本由{{prod.active.stage==='review'?'另一位审核员或店主':prod.active.stage==='recorded'?'店主登记实收':'作者或店主'}}处理。</p>
+     <template v-else-if="['review','rejected'].includes(prod.active.stage)">
+      <label>复核意见或重提说明<textarea v-model.trim="prod.z.note" maxlength="320" placeholder="核对商品、画面、字幕和配乐后填写"></textarea></label>
+      <div class="row" v-if="prod.active.stage==='review'">
+       <button class="outline" :disabled="!prod.z.note" @click="prod.change('reject')">退回</button>
+       <button class="solid" :disabled="!prod.z.note||prod.z.broken" @click="prod.change('accept')">通过复核</button></div>
+      <div v-else class="row">
+       <button class="solid" @click="prod.redo">按意见创建新版</button>
+       <button class="outline" :disabled="!prod.z.note||prod.z.broken" @click="prod.change('resubmit')">原片重提</button>
+      </div>
+     </template>
+     <template v-else-if="prod.active.stage==='accepted'">
+      <p>完成外部发布后填写。这里只登记记录，不会向平台发帖。</p>
+      <label>发布渠道<input maxlength="40" v-model.trim="prod.z.channel" placeholder="例如 TikTok"></label>
+      <label>平台作品编号<input maxlength="160" v-model.trim="prod.z.post"></label>
+      <button class="solid" @click="prod.change('register')" :disabled="!prod.z.channel||!prod.z.post||prod.z.broken">登记已发布作品</button>
+     </template>
+     <template v-else>
+      <b>{{prod.active.channel}}　{{prod.active.post}}</b>
+      <h2>实收 {{prod.money(prod.active.paid)}}</h2>
+      <small>手动记账，不发起转账。每张收款凭证只可登记一次。</small>
+      <label>实收金额（元）<input inputmode="decimal" v-model="prod.z.amount"></label>
+      <label>收款凭证号<input maxlength="96" v-model.trim="prod.z.receipt"></label>
+      <button class="solid" :disabled="!prod.z.amount||!prod.z.receipt" @click="prod.change('collect')">登记实收</button>
+      <p v-for="l in prod.z.ledger">{{c.format(l.time)}}　{{l.receipt}}　{{prod.money(l.cents)}}</p>
+     </template>
+     <p v-if="prod.z.error" class="warn" role="alert">{{prod.z.error}}</p>
+    </fieldset>
+   </div>
+  </section>
+  <section v-else class="stagebox blank tall"><MonitorPlay/><h2>暂无待复核作品</h2><p>{{prod.z.error||(c.editable?'从创作与审核打开已生成的视频，点击「提交成片复核」。':'作者提交成片后，可以在这里复核。')}}</p><button class="solid" @click="c.go('flows')">查看任务</button></section>
+ </div>
+</main>

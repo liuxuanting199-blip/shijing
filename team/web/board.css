@@ -1,0 +1,88 @@
+/* Production board */
+.frame .shopstrip .demoChip{font-size:12px;color:#94621b;background:#fff1d9;border-radius:20px;padding:5px 11px}
+.board .title p{color:var(--muted);font-size:13px;margin:6px 0 0}
+.overview h2 button{font:inherit}
+.boardKpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:22px}
+.boardKpi .kpiCard{padding:21px 24px;border-radius:22px;background:white;border:1px solid var(--edge);box-shadow:var(--elevate)}
+.boardKpi .kpiCard:first-child{background:linear-gradient(125deg,#6751dc,#8975fa);color:white;border-color:transparent}
+.boardKpi .kpiCard:first-child small{color:#eeebff}
+.boardKpi .kpiCard>div{display:flex;justify-content:space-between;align-items:center;font-weight:550;gap:6px}
+.boardKpi svg{width:21px;height:21px;color:#7d6ae5}
+.boardKpi .kpiCard:first-child svg{color:white}
+.boardKpi strong{font-size:34px;line-height:1.2;letter-spacing:-1px;display:block;margin:14px 0 6px}
+.board small,.board time{font-size:12px;color:var(--muted)}
+.board .listPanel{padding:0;overflow:hidden}
+.boardBar,.boardControls,.boardTabs,.boardFoot,.boardControls label,.drawerFoot,.boardAuthor,.boardName,.filmFacts,.captionRow,.releaseStats,.trail div{display:flex;align-items:center;gap:10px}
+.boardBar{padding:18px 22px;flex-wrap:wrap;justify-content:space-between;gap:14px}
+.boardTabs{gap:4px;max-width:100%;overflow:auto;scrollbar-width:thin}
+.boardTabs button{padding:8px 13px;color:#696979;font-weight:500;border-radius:20px;font-size:13px}
+.boardTabs button[aria-pressed=true]{color:var(--accent);font-weight:650;background:var(--wash)}
+.boardTabs i{font-size:11px;line-height:18px;padding:0 6px;background:#fff1dd;color:#a86b1c;font-style:normal;border-radius:20px}
+.boardControls label{padding:0 12px;border:1px solid var(--edge);border-radius:12px;background:#fcfcfe;color:var(--muted);height:40px}
+.boardControls label:focus-within{border-color:#b6aaef}
+.boardControls label input{border:none;font:inherit;font-size:13px;background:none;min-width:0;width:170px;outline:none}
+.boardControls label svg{flex:none}
+.jobGrid{display:grid;grid-template-columns:minmax(180px,2.6fr) minmax(104px,1fr) 1fr 1fr minmax(85px,.9fr) 16px;align-items:center;gap:14px;text-align:left;padding:15px 25px;width:100%;border-top:1px solid #f1f1f5;white-space:normal;font-size:13px}
+.jobGrid>*{min-width:0}
+.jobRow:hover{color:var(--ink);background:#faf9ff}
+.jobRow:hover .boardName b,.jobRow:hover>svg{color:var(--accent)}
+.gridHead{background:#f9f9fc;padding-block:11px;color:var(--muted);font-size:12px}
+.jobRow>svg{color:#a5a4ae;width:15px}
+.boardName{gap:13px}
+.boardName img,.boardName .fileMark{width:42px;height:52px;object-fit:cover;border-radius:11px;flex:none}
+.boardName div,.boardAuthor{min-width:0;overflow:hidden}
+.boardName b{font-size:14px;display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.boardName small,.boardModel small{display:block;margin-top:3px}
+.stepBars{color:#5349bc;--step:#8b7cea}
+.stepBars.accepted,.stepBars.recorded{color:#168165;--step:#42bf98}
+.stepBars.missing,.stepBars.rejected,.stepBars.failed{color:#a7631d;--step:#f3b362}
+.stepBars b{font-weight:550}
+.stepBars span{display:flex;gap:3px;margin-top:8px;max-width:87px}
+.stepBars i{height:4px;flex:1;border-radius:5px;background:#edecf4}
+.stepBars i.lit{background:var(--step)}
+.boardAuthor i{background:#eeedfb;display:grid;place-items:center;color:#6860b5;border-radius:50%;width:27px;height:27px;flex:none;font-style:normal;font-weight:650}
+.boardFoot{padding:17px 24px;border-top:1px solid var(--edge);font-size:12px;gap:17px}
+.boardFoot small{margin-right:auto}.boardFoot button{font-size:12px}
+.boardShade{position:fixed;inset:0;background:#17162c42;backdrop-filter:blur(4px);z-index:45;display:flex;justify-content:flex-end}
+body:has(.boardShade){overflow:hidden}
+.boardDrawer{display:flex;flex-direction:column;width:min(525px,100%);background:white;border-radius:26px 0 0 26px;overflow:hidden;box-shadow:-10px 0 50px #14132a14}
+.drawerTop{border-bottom:1px solid var(--edge);padding:18px 25px;font-size:17px}
+.drawerBody{padding:25px 28px;overflow:auto;flex:1;overflow-wrap:anywhere;overscroll-behavior:contain}
+.drawerBody h2{font-size:21px;line-height:1.5;margin:12px 0 5px}
+.drawerBody h3{margin:25px 0 16px;font-size:16px}
+.drawerFoot{padding:18px 24px;border-top:1px solid var(--edge);justify-content:flex-end;flex-wrap:wrap}
+.filmFacts{background:#f7f7fb;padding:15px;border-radius:18px;gap:18px;margin-top:19px;font-size:13px}
+.filmFacts>div{flex:1;min-width:0}
+.filmFacts video{width:36%;aspect-ratio:9/16;border-radius:12px;background:#171724}
+.filmFacts p{color:var(--muted);font-size:12px;margin:4px 0 10px}
+.captionRow{width:100%;padding:6px 4px;gap:9px;justify-content:start;text-align:left;white-space:normal;font-size:13px;border-radius:8px}
+.captionRow:disabled{opacity:1;color:inherit;cursor:default}
+.captionRow:hover:not(:disabled){background:#eeebff;color:var(--accent)}
+.captionRow i{color:#9187c4;font:12px monospace}
+.captionRow small,.trail time,.releaseStats b{margin-left:auto;flex:none}
+.releaseStats{color:#208067;background:#ebfaf4;padding:12px 16px;border-radius:14px;margin-top:12px;font-size:13px}
+.trail{position:relative;padding:0 0 18px 19px;border-left:1px solid #eae8f4;margin-left:5px;font-size:13px}
+.trail:before{position:absolute;content:"";left:-4px;top:6px;width:7px;height:7px;border-radius:50%;background:#9688ed;box-shadow:0 0 0 4px #f1efff}
+.trail small{display:block;margin-top:5px}
+.trail div{gap:4px;color:var(--muted)}
+.trail b{color:var(--ink);font-weight:550}
+@media(max-width:1160px){
+ .boardKpi{gap:10px}.boardKpi .kpiCard{padding:18px}
+ .jobGrid{grid-template-columns:minmax(150px,2.1fr) minmax(92px,1fr) 1fr 1fr 14px;gap:12px;padding-inline:17px}
+ .jobGrid>:nth-child(5){display:none}
+}
+@media(max-width:780px){
+ .boardKpi{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}
+ .boardKpi .kpiCard{padding:15px;border-radius:16px}.boardKpi strong{margin:6px 0 2px;font-size:27px}
+ .jobGrid{grid-template-columns:minmax(0,1fr) 78px;gap:10px;padding:13px}
+ .jobGrid>:nth-child(n+3){display:none}.boardName img,.boardName .fileMark{width:34px;height:45px}
+ .boardName{gap:8px}.boardBar,.boardFoot{padding:13px}
+ .boardControls,.boardControls label{flex:1;min-width:0}
+ .boardControls label input{width:100%}.frame .boardControls select{width:108px;font-size:12px}
+ .boardTabs button{padding:7px 9px;font-size:12px}.stepBars{font-size:12px}
+ .boardDrawer{border-radius:0}.drawerBody{padding:20px}.drawerTop,.drawerFoot{padding:14px 17px}
+ .filmFacts{padding:10px;gap:12px}.filmFacts video{width:38%}.captionRow{font-size:12px;gap:4px}
+ .boardFoot{gap:10px}.frame .shopstrip:has(.demoChip) .mockMode{display:none}
+ .board .title{gap:10px}.frame .board .title .actions{width:auto}
+}
+@media(max-width:420px){.frame .shopstrip .demoChip{font-size:10px;padding:5px 7px}.headTools{gap:7px}.frame .shopstrip:has(.demoChip) .credit{display:none}}

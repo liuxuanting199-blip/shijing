@@ -1,0 +1,74 @@
+<main class="center refLab" v-if="c.view==='reference'">
+ <div class="title">
+  <div><div class="eyebrow">内容生产 <ChevronRight/> 参考片与商品分镜</div><h1>参考拆解</h1></div>
+  <button class="outline" @click="c.go('catalog')"><Boxes/>管理商品素材</button>
+ </div>
+ <div class="refGrid">
+  <aside class="stagebox">
+   <div class="mark">01　/　参考视频</div>
+   <h2>提取剪辑节奏</h2>
+   <label class="agree"><input type="checkbox" v-model="analysis.vision" :disabled="analysis.busy">分析时请本地模型建议构图</label>
+   <label class="refUpload">
+    <Film/><b>选择本地 MP4</b><small>3–60 秒 · 最大 10 MB</small>
+    <input aria-label="选择本地 MP4" type="file" accept="video/mp4" :disabled="analysis.busy" @change="if($event.target.files.length)refLab.analyze($event.target.files[0]);$event.target.value=''">
+   </label>
+   <button class="outline example" :disabled="analysis.busy" @click="refLab.analyze()"><Play/>分析通勤包示例</button>
+   <small>请使用有权分析的内容。视频在本机临时解码，原画面与音轨不进入成片。</small>
+   <p v-if="analysis.error" class="warn" role="alert">{{analysis.error}}</p>
+   <hr>
+   <div class="mark">02　/　目标商品</div>
+   <select aria-label="目标规格" :value="c.sid" @change="refLab.choose($event.target.value)">
+    <option v-for="s in c.skus" :value="s.id">{{s.code}} · {{s.color}}</option>
+   </select>
+   <template v-if="c.sku">
+    <b>{{c.product.name}} · {{c.sku.spec}}</b>
+    <p>{{c.sku.facts}}</p>
+    <small :class="c.live&&c.available.length===4?'good':'warn'">{{!c.live?'商品或规格已停用':c.available.length+' / 4 类授权素材就绪'}}</small>
+   </template>
+   <p v-else>请先在商品资产中添加 SKU。</p>
+  </aside>
+  <section class="stagebox" aria-live="polite">
+   <div class="mark">03　/　节奏与拍摄单</div>
+   <div v-if="analysis.busy" class="refWait"><Loader class="spin"/>正在本机解码{{analysis.vision?'并分析构图，模型加载可能需要几分钟':'并检测切点'}}…</div>
+   <template v-else-if="!analysis.report">
+    <h2>用自己的商品，试一条新节奏</h2>
+    <p>选一条参考片，比较原片切点和四镜计划。下面是通勤包演示视频，可直接分析。</p>
+    <video controls muted playsinline preload="metadata" src="/api/video/demo"></video>
+   </template>
+   <template v-else>
+    <h2>{{analysis.name}}</h2>
+    <p>{{analysis.report.duration}} 秒 · 估计 {{analysis.report.cuts.length}} 个切点 · 每秒采样 8 帧</p>
+    <div class="refTrack" aria-hidden="true"><i v-for="t in analysis.report.cuts" :style="{left:(100*t/analysis.report.duration)+'%'}"></i></div>
+    <details v-if="analysis.report.cuts.length"><summary>查看切点时间</summary>{{analysis.report.cuts.join(' / ')}} 秒</details>
+    <p v-if="analysis.report.cuts.length!==3" class="warn">{{analysis.report.cuts.length>3?'相邻短镜已合并为四段':'切点不足，已将长段等分补齐四段。补分位置不代表原片切镜。'}}</p>
+    <p v-if="analysis.report.warning" class="warn">{{analysis.report.warning}}</p>
+    <p v-if="analysis.report.direction" class="refNote">{{analysis.report.direction.approach}}<br>
+     <small>{{analysis.report.usage.model}} · 输入 {{analysis.report.usage.input??'未知'}} / 输出 {{analysis.report.usage.output??'未知'}} Token · 模型建议请核实</small>
+    </p>
+    <div class="refShots">
+     <article v-for="(g,i) in analysis.report.groups" :key="i">
+      <img :src="'data:image/jpeg;base64,'+g.image" :alt="'源片段 '+(i+1)">
+      <small>{{g.start}}–{{g.end}} 秒 {{g.split?'· 补分':''}}</small>
+      <div class="between"><b>{{c.angles[i]}}</b>
+       <select v-model.number="analysis.timing[i]" :aria-label="c.angles[i]+'秒数'"><option v-for="n in 8" :value="n+1">{{n+1}} 秒</option></select>
+      </div>
+      <p>{{refLab.checklist[i].shoot}}</p>
+      <button class="flat" v-if="refLab.checklist[i].framing&&refLab.checklist[i].count" :disabled="analysis.busy" @click="refLab.match(i)">按参考构图检索</button>
+      <img v-if="analysis.matches[i]" :src="'/api/images/'+analysis.matches[i].asset" alt="匹配商品图">
+      <small v-if="analysis.matches[i]">{{analysis.matches[i].reason}}</small>
+      <p v-if="refLab.checklist[i].framing">构图建议 · {{refLab.checklist[i].framing}}</p>
+      <small :class="refLab.checklist[i].count?'good':'warn'">{{refLab.checklist[i].count?refLab.checklist[i].count+' 张候选图':'需要补图'}}</small>
+     </article>
+    </div>
+    <div class="refBar"><span v-for="(s,i) in analysis.timing" :style="{flex:s}">{{s}}s</span></div>
+    <div class="between">
+     <b :class="refLab.total===15?'':'warn'">合计 {{refLab.total}} / 15 秒</b>
+     <button class="flat" @click="analysis.timing=[...analysis.report.seconds]"><RotateCcw/>还原建议</button>
+    </div>
+    <p>按时间比例适配场景、细节、功能和主图。每镜 2–9 秒，合计 15 秒。拍摄单供补拍参考，当前成片使用 SKU 静态图片和动效。</p>
+    <div class="between"><button class="outline" @click="refLab.download" :disabled="!c.sku||refLab.total!==15"><Download/>下载拍摄单</button>
+     <button class="solid" @click="refLab.create" :disabled="!c.live||refLab.total!==15"><Sparkles/>按此节奏创作</button></div>
+   </template>
+  </section>
+ </div>
+</main>

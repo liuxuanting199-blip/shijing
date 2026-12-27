@@ -1,0 +1,25 @@
+.refGrid{display:grid;grid-template-columns:300px minmax(0,1fr);align-items:start;gap:22px}
+.refLab p,.refLab details{color:#645f59;line-height:1.7;font-size:13px;overflow-wrap:anywhere}
+.refLab summary{cursor:pointer}.refLab .warn{color:#ac441f}
+.refLab aside select,.refLab .example{width:100%;margin:14px 0}
+.refLab aside hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+.refUpload,.refWait{display:flex;flex-direction:column;gap:8px;justify-content:center;align-items:center;min-height:135px;position:relative;border:1px dashed #ddad95;border-radius:12px;background:#fff8f4}
+.refUpload svg{color:var(--red);width:24px;height:24px}.refUpload:focus-within{outline:2px solid var(--red)}
+.refLab .refUpload input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.refWait{margin-top:18px;min-height:240px}
+.refLab video{display:block;width:100%;max-height:430px;border-radius:12px;background:#241e19}
+.refTrack{background:#39352f;height:15px;position:relative;border-radius:4px;overflow:hidden;margin-bottom:7px}
+.refTrack i{background:#ffa781;position:absolute;width:3px;height:100%}
+.refNote{background:#faf4ef;padding:12px;border-radius:8px}
+.refShots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.refShots article{display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:4px;padding:10px;cursor:default}
+.refShots article:hover:not(.active){background:#fff}
+.refShots img{width:100%;border-radius:10px;aspect-ratio:1;object-fit:contain}
+.refShots small{font-size:12px;margin:7px 0}.refShots small:last-child{margin-top:auto}
+.refShots .between{gap:5px}.refShots select{padding:0 5px;height:32px}
+.refBar{display:flex;gap:3px;height:30px;margin:14px 0;border-radius:6px;overflow:hidden}
+.refBar span{background:#74452e;color:white;display:grid;place-items:center;font-size:13px}
+.refBar span:nth-child(even){background:#ad4a25}
+@media(max-width:1080px){.refGrid{grid-template-columns:245px minmax(0,1fr);gap:12px}.refShots{gap:8px}}
+@media(max-width:900px){.refGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){.refShots{grid-template-columns:repeat(2,minmax(0,1fr))}.refLab .title{height:auto;padding:20px 0;gap:10px;flex-wrap:wrap}.bar nav{flex-wrap:wrap;height:auto;margin:0;gap:10px;padding:9px 0}.bar nav button{font-size:12px;height:28px}}

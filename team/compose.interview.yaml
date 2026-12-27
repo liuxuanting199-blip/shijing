@@ -1,0 +1,5 @@
+services:
+  studio:
+    environment:
+      SJ_INTERVIEW: "true"
+      SERVER_SERVLET_SESSION_COOKIE_NAME: SJINTERVIEW

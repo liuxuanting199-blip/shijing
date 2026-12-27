@@ -1,0 +1,24 @@
+<main class="center manage" v-if="page==='cash'&&(owner||admin)">
+ <div class="title"><div><div class="eyebrow">人民币 · 线下登记</div><h1>{{admin?'提现审核':'作品收益结算'}}</h1></div>
+ <div class="actions"><button class="outline" @click="reload"><RefreshCw/>刷新</button>
+ <button v-if="owner" class="solid" :disabled="!cash.available" @click="open('withdraw')">申请提现</button></div></div>
+ <div class="cards" v-if="owner">
+ <section><small>可提现余额</small><strong>{{money(cash.available)}}</strong>累计实收 {{money(cash.earned)}}</section>
+ <section><small>待审及待打款</small><strong>{{money(cash.frozen)}}</strong>驳回或撤回后解冻</section>
+ <section><small>已登记打款</small><strong>{{money(cash.paid)}}</strong>积分不参与现金结算</section>
+ </div>
+ <section class="stagebox"><h3>提现记录 · 最近 200 笔</h3>
+ <p>本页记录线下结算。请独立核对收款与付款凭证，平台不会自动转账。</p>
+ <p v-if="!cash.rows?.length">暂无申请。店主可在已发布作品下登记实收。</p>
+ <div class="itemrow" v-for="x in cash.rows">
+   <div><b>{{x.name}} · {{x.author}}</b><small>{{x.id}} · {{c.format(x.created)}}</small></div>
+   <b>{{money(x.cents)}}</b><span>{{({pending:'待审核',approved:'待打款',paid:'已打款',rejected:'已驳回',cancelled:'已撤回'})[x.stage]}}</span>
+   <span>{{x.actor}} {{x.note}} {{x.refno}}</span>
+   <button class="outline" v-if="owner&&x.stage==='pending'" @click="open('cash-cancel',x)">撤回申请</button>
+   <template v-if="admin&&['pending','approved'].includes(x.stage)">
+     <button class="outline" @click="open('cash-reject',x)">驳回</button>
+     <button class="solid" v-if="x.stage==='pending'" @click="open('cash-approve',x)">审核通过</button>
+     <button class="solid" v-else @click="open('cash-pay',x)">登记打款</button>
+   </template>
+ </div></section>
+</main>

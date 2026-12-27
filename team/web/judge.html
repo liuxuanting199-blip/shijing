@@ -1,0 +1,26 @@
+<div class="between taskmeta"><span>{{c.r.author}} 创建 · {{c.labels[c.r.state]}} {{c.r.reviewer?' · '+c.r.reviewer+' 复核':''}}</span>
+<span>{{routes[c.r.route]?.label||c.r.route}} · {{c.r.movie?.state==='ready'?'实扣 '+c.r.charge+' 积分 · '+(routes[c.r.provider]?.label||c.r.provider):'预计 '+(units()*(routes[c.r.route]?.points||0)||'—')+' 积分'}}</span></div>
+<p v-if="c.r.note" class="noticebox">退回意见　{{c.r.note}}</p>
+<p v-if="c.r.reason" class="noticebox">{{c.r.reason}}</p>
+<div v-if="c.r.state==='pending'||(c.r.state==='review'&&!c.own)" class="judge">
+ <div class="between"><h3>{{c.r.state==='pending'?'审核提交稿':'创作者正在修改'}}</h3><small>{{c.r.result.plan.music?'含配乐':'静音'}} · 15 秒</small></div>
+ <div class="gallery">
+  <div class="tile" v-for="(s,i) in c.r.result.plan.shots">
+   <img :src="'/api/images/'+s.asset" :alt="s.caption">
+   <div class="tilemeta"><small>0{{i+1}} / {{s.seconds}} 秒</small><b>{{s.caption}}</b><small v-if="s.direction">{{s.cloud?"云端":"本地"}} · {{s.motion}} · {{s.direction}}</small><small>{{s.detail}}</small>
+   <p>{{c.r.command.snapshot.materials.find(x=>x.asset===s.asset)?.source}}</p></div>
+  </div>
+ </div>
+ <p v-if="c.r.stale" class="warn">{{c.r.stale}}</p>
+ <p v-if="c.r.state==='pending'&&!c.canJudge">已提交，请由另一位审核员或店主复核。</p>
+ <template v-if="c.r.state==='pending'&&c.canJudge">
+  <div class="between revise"><input v-model="c.note" placeholder="给创作者的修改意见" maxlength="160"><button class="outline" :disabled="!c.note.trim()||c.pending" @click="c.resume('reject')">退回修改</button></div>
+  <div class="between launch">
+   <label class="agree"><input type="checkbox" v-model="c.confirm">已核对素材、授权、文案及费用</label>
+   <button class="solid" :disabled="!!c.gated||!c.confirm||c.pending||!routes[c.r.route]" @click="c.resume('approve',units()*routes[c.r.route].fen)">批准并生成 · {{units()*(routes[c.r.route]?.points||0)}} 积分</button>
+  </div>
+  <p v-if="routes[c.r.route]?.mock">本机模拟供应商，预占测试预算 {{money(units()*routes[c.r.route]?.fen)}}。无外部请求，出片后释放预算。</p>
+  <p v-else-if="c.r.route!=='local'">所选画面及提示将交给供应商，经典模式仅处理首镜，预占预算 {{money(units()*routes[c.r.route]?.fen)}}。生成后仍须人工验片。</p>
+ </template>
+ <button v-if="c.r.state==='pending'&&c.own" class="outline" :disabled="c.pending" @click="c.resume('cancel')">取消任务</button>
+</div>

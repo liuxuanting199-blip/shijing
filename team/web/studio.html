@@ -1,0 +1,100 @@
+<header>
+ <div class="bar">
+  <div class="brand"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M2 16 11 3h26L28 16H2ZM3 37l9-13h26l-9 13Z"/><path d="M2 16h14l22 8H24Z"/></svg>拾镜</div>
+  <nav><button :class="{on:c.view==='studio'}" @click="c.go('studio')"><Clapperboard/>创作工作台</button><button :class="{on:c.view==='catalog'}" @click="c.go('catalog')"><Boxes/>商品资产</button><button :class="{on:c.view==='flows'}" @click="c.go('flows')"><Workflow/>Agent 工作流</button><button @click="history"><History/>作品记录</button></nav>
+  <div class="status" :class="{off:!health.ready}"><i></i>{{health.ready?'本地引擎在线':'连接引擎中'}}</div>
+  <div class="av" title="本机工作区">本地</div>
+ </div>
+</header>
+<!-- center -->
+<main v-if="plan&&c.view==='studio'">
+  <div class="title">
+   <div class="headings">
+    <div class="eyebrow"><FolderOpen/>我的创作<ChevronRight/>商品短视频</div>
+    <div class="name"><h1>{{plan.name}}</h1><button title="编辑商品名称" @click="tab='settings'"><Pencil/></button></div>
+   </div>
+   <div class="actions"><button class="flat" @click="modal='reset'" :disabled="busy"><RotateCcw/>恢复示例</button>
+    <button class="solid" :disabled="busy||total!==15||!valid" @click="submit"><Loader v-if="busy" class="spin"/><Film v-else/>{{busy?'正在生成 '+job.progress+'%':'生成视频'}}</button>
+   </div>
+  </div>
+  <div class="workspace">
+   <section class="script panel">
+    <div class="tabs">
+     <button :class="{chosen:tab==='script'}" @click="tab='script'"><PanelsTopLeft/>分镜脚本</button>
+     <button :class="{chosen:tab==='settings'}" @click="tab='settings'"><SlidersHorizontal/>视频设置</button>
+     <button class="ai" @click="openAI" :disabled="busy"><Sparkles/>AI 写文案</button>
+    </div>
+    <template v-if="tab==='script'">
+     <div class="sheet" :class="{locked:busy}">
+      <article v-for="(s,i) in plan.shots" :key="i" :class="{active:index===i}" @click="choose(i)" @focusin="index=i">
+       <div class="index">{{String(i+1).padStart(2,'0')}}</div>
+       <button class="photo" :aria-label="'替换第'+(i+1)+'镜图片'" @click.stop="replace(i)">
+        <img :src="'/api/images/'+s.asset" :alt="'分镜 '+(i+1)"><div><ImagePlus/></div>
+       </button>
+       <div class="words">
+        <input :aria-label="'镜头'+(i+1)+'主标题'" v-model="s.caption" placeholder="输入主标题" maxlength="16" :readonly="busy">
+        <input :aria-label="'镜头'+(i+1)+'副标题'" v-model="s.detail" placeholder="添加副标题" maxlength="28" :readonly="busy">
+       </div>
+       <div class="timing">
+        <div><button @click.stop="s.seconds--" :disabled="busy||s.seconds<=2" aria-label="减少一秒"><Minus/></button><span>{{s.seconds}}s</span><button @click.stop="s.seconds++" :disabled="busy||s.seconds>=9" aria-label="增加一秒"><Plus/></button></div>
+        <button class="swap" @click.stop="replace(i)" :disabled="busy"><RefreshCw/>换图</button>
+       </div>
+      </article>
+     </div>
+     <input ref="picker" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="upload">
+     <div class="summary"><span :class="{error:total!==15}"><Clock3/>{{total===15?'4 个镜头 · 共 15 秒':'合计 '+total+' 秒，请调至 15 秒'}}</span>
+      <button @click="plan.music=!plan.music" :disabled="busy" :aria-pressed="plan.music" title="成片配乐开关"><Music2/>{{plan.music?'晨间漫步':'不添加配乐'}}<b class="switch" :class="{enabled:plan.music}"></b></button>
+     </div>
+    </template>
+    <div class="settings" v-else>
+      <label>商品名称<input v-model="plan.name" maxlength="36" :readonly="busy"></label>
+      <label>品牌字标<input v-model="plan.brand" maxlength="16" :readonly="busy"></label>
+      <label>字幕样式</label>
+      <div class="styles"><button v-for="(label,k) in {editorial:'暖调杂志 · 左对齐',fresh:'清新日常 · 居中'}" :class="{pick:plan.style===k}" @click="plan.style=k" :disabled="busy">{{label}}</button></div>
+      <p>固定竖屏 9:16 · 1080 × 1920 · 30 fps · MP4</p>
+      <p>建议上传主体居中的竖图。支持 JPG、PNG、WebP 单张不超过 10 MB，画面将居中裁切。发布前请确认素材授权并核实商品信息。</p>
+      <button class="outline" @click="tab='script'"><ArrowLeft/>返回分镜</button>
+    </div>
+   </section>
+   <section class="preview panel">
+    <div class="pretitle"><strong><MonitorPlay/>{{showDraft?'镜头 0'+(index+1)+' · 草稿':'成片预览'}}</strong><button v-if="dirty&&!busy&&valid&&total===15" @click="switchView" class="compare"><RefreshCw/>{{showDraft?'查看上一版':'查看草稿'}}</button><small v-else>{{dirty?'上一版':current==='demo'?'示例视频':'已生成'}} · 9:16</small></div>
+    <div class="stage" :style="{'--cover':'url(/api/images/'+(showDraft?plan.shots[index]:saved.shots[0]).asset+')'}">
+     <img v-if="showDraft&&still" class="still" :src="still" alt="当前镜头排版预览"><span v-else-if="showDraft" class="stillStatus">{{previewError||'更新镜头中…'}}</span>
+     <video v-show="!showDraft" ref="player" playsinline preload="auto" :src="'/api/video/'+current" @timeupdate="tick" @play="playing=true" @pause="playing=false" @loadedmetadata="initMovie" @click="toggle"></video>
+     <button class="play" v-if="!playing&&!busy&&!showDraft" @click="toggle" aria-label="播放成片"><Play fill="white"/></button>
+     <div class="mask" v-if="busy"><Loader class="spin"/>正在合成成片 {{job.progress}}%<progress max="100" :value="job.progress"></progress></div>
+    </div>
+    <div v-if="showDraft" class="controls draftmsg"><ImagePlus/>排版预览 · 生成视频后可播放动效</div>
+    <div v-else class="controls"><button @click="toggle" :aria-label="playing?'暂停':'播放'"><Pause v-if="playing" fill="currentColor"/><Play v-else fill="currentColor"/></button>
+     <span>00:{{String(Math.floor(time)).padStart(2,'0')}} <em>/ 00:15</em></span>
+     <input type="range" min="0" max="15" step=".01" :value="time" @input="seek" aria-label="播放进度" :style="{'--pos':time/15*100+'%'}">
+     <button @click="mute" title="预览静音" :disabled="!saved.music"><VolumeX v-if="muted||!saved.music"/><Volume2 v-else/></button>
+     <button @click="fullscreen" title="全屏"><Maximize/></button>
+    </div>
+    <div class="delivery"><span>{{showDraft?'当前草稿尚未导出':dirty?'当前播放上一版':'1080P · MP4'}}</span><a :href="'/api/video/'+current" :download="saved.name+'.mp4'"><Download/>{{dirty?'下载上一版':'下载视频'}}</a></div>
+   </section>
+  </div>
+  <div class="hint"><span><CheckCircle2/>{{!cached?'草稿未保存，请检查浏览器存储权限':valid?'草稿已保存在此浏览器':'请填写商品名称、品牌字标和所有镜头主标题'}}</span>
+   <span>拾镜 Studio　/　本地工作区</span></div>
+</main>
+<div v-else-if="!plan" class="loading">{{error||'正在打开工作台…'}}<button v-if="error" @click="load">重试</button></div>
+<div v-if="modal" class="backdrop" @click.self="modal=''">
+ <section class="dialog" role="dialog" aria-modal="true">
+  <button class="close" @click="modal=''" aria-label="关闭"><X/></button>
+  <template v-if="modal==='history'">
+   <h2>作品记录</h2><p>本机最近 50 次生成 · 打开后将替换当前草稿</p>
+   <p v-if="!movies.length">还没有生成记录。回到工作台，点击「生成视频」即可保存第一个作品。</p>
+   <div v-for="m in movies" class="record"><img :src="'/api/images/'+m.plan.shots[0].asset"><div><strong>{{m.plan.name}}</strong><p>{{new Date(m.created).toLocaleString()}} · {{states[m.state]}} {{m.flow?' · Agent':''}}</p></div>
+    <button :disabled="busy" class="outline" @click="restore(m)">{{m.state==='failed'?'重新编辑':'打开'}}</button></div>
+  </template>
+  <template v-if="modal==='reset'"><h2>恢复通勤包示例？</h2><p>当前草稿将被替换。已导出的作品仍保存在作品记录中。</p><button class="solid" @click="reset">恢复示例</button></template>
+  <template v-if="modal==='ai'">
+   <h2><Sparkles/>AI 分镜文案</h2><p>{{health.model}} · {{health.online?'本地生成，仅计量 Token':'模型未连接，请启动 Ollama 并刷新'}}。根据文字资料撰写，不会分析图片。</p>
+   <textarea v-model="facts" placeholder="输入商品的已确认卖点和使用场景" maxlength="300"></textarea>
+   <div v-if="draft"><div v-if="draft.warnings?.length" class="warnings"><b>以下内容已拦截，核实后可手动补写</b><div v-for="w in draft.warnings">镜头 {{w.shot}}　{{w.terms.join('、')}}</div></div><div v-for="(s,i) in draft.shots" class="suggest"><b>0{{i+1}}　{{s.caption}}</b><span>{{s.detail}}</span></div>
+    <p>输入 {{draft.input??'未知'}} / 输出 {{draft.output??'未知'}} Token · 应用前请核实内容。</p></div>
+   <div class="actions"><button class="outline" :disabled="asking||!facts.trim()||!plan.name.trim()" @click="write"><Loader v-if="asking" class="spin"/>{{asking?'生成中…':draft?'重新生成':'生成文案'}}</button><button class="solid" v-if="draft" @click="adopt">应用四镜文案</button></div>
+  </template>
+ </section>
+</div>
+<div class="toast" v-if="notice" role="status">{{notice}}</div>

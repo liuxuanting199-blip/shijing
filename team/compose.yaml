@@ -1,0 +1,113 @@
+name: shijing-unified
+x-storage: &storage
+  MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+  REDIS_PASS: ${REDIS_PASS:?}
+  MINIO_ROOT_USER: sjstorage
+  MINIO_ROOT_PASSWORD: ${S3_PASS:?}
+  SJ_TOKEN: ${SJ_TOKEN:?}
+  SJ_OLLAMA: http://host.docker.internal:11434
+  SJ_MODEL: ${SJ_MODEL:-qwen3.5:4b}
+  SJ_CLOUD: ${SJ_CLOUD:-off}
+  WAN_FEN: ${WAN_FEN:-0}
+  HAILUO_FEN: ${HAILUO_FEN:-0}
+  KLING_FEN: ${KLING_FEN:-0}
+  VIDU_FEN: ${VIDU_FEN:-0}
+  SEEDANCE_FEN: ${SEEDANCE_FEN:-0}
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: shijing
+      MYSQL_USER: studio
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT:?}
+    volumes: [mysql:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL","MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -ustudio shijing -e 'SELECT 1'"]
+      interval: 4s
+      retries: 30
+      timeout: 4s
+  redis:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASS:?}
+    command: ["sh","-c","exec redis-server --appendonly yes --requirepass $$REDISCLI_AUTH"]
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      retries: 15
+  minio:
+    image: dappros/minio:RELEASE.2025-09-07T16-13-09Z
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: sjstorage
+      MINIO_ROOT_PASSWORD: ${S3_PASS:?}
+    volumes: [minio:/data]
+  studio:
+    image: shijing-studio:0.4
+    build:
+      context: .
+      dockerfile: web.Dockerfile
+    restart: unless-stopped
+    ports: ["127.0.0.1:${SJ_TEAM_PORT:-18380}:8080"]
+    environment:
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      SJ_TOKEN: ${SJ_TOKEN}
+      OPS_PASS: ${OPS_PASS}
+      OWNER_PASS: ${OWNER_PASS}
+      EDITOR_PASS: ${EDITOR_PASS}
+      REVIEW_PASS: ${REVIEW_PASS}
+      SJ_HOST: ${SJ_HOST:-studio.invalid}
+      SJ_HTTPS: ${SJ_HTTPS:-false}
+    depends_on:
+      mysql: {condition: service_healthy}
+      engine: {condition: service_started}
+  engine:
+    image: shijing-engine:0.4
+    build:
+      context: ..
+      dockerfile: team/engine.Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *storage
+      SJ_EDIT_KEY: ${SJ_EDIT_KEY:-}
+      SJ_EDIT_SHOP: ${SJ_EDIT_SHOP:-}
+    depends_on:
+      redis: {condition: service_healthy}
+      mysql: {condition: service_healthy}
+      minio: {condition: service_started}
+    volumes:
+      - state:/srv/state
+      - ../tools/popost/node_modules/popost/templates/community:/srv/tools/popost/node_modules/popost/templates/community:ro
+  worker:
+    image: shijing-engine:0.4
+    restart: unless-stopped
+    environment:
+      <<: *storage
+      DASHSCOPE_API_KEY: ${SJ_WAN_KEY:-}
+      MINIMAX_API_KEY: ${SJ_HAILUO_KEY:-}
+      KLING_ACCESS_KEY: ${SJ_KLING_ACCESS:-}
+      KLING_SECRET_KEY: ${SJ_KLING_SECRET:-}
+      VIDU_API_KEY: ${SJ_VIDU_KEY:-}
+      ARK_API_KEY: ${SJ_ARK_KEY:-}
+      WAN_API: ${WAN_API:-https://dashscope.aliyuncs.com/api/v1}
+    command: ["python","-m","pipeline.worker"]
+    depends_on: [studio]
+    volumes: [state:/srv/state]
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+    ports: ["127.0.0.1:${SJ_METRICS_PORT:-18390}:9090"]
+volumes:
+  mysql:
+  redis:
+  minio:
+  state:
+  metrics:

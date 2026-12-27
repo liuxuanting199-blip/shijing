@@ -1,0 +1,151 @@
+<div v-if="!session" class="welcome">
+ <section class="identity">
+  <div class="wordmark"><i class="iris"></i>拾镜 <span>Studio</span></div>
+  <div class="introArt" aria-hidden="true"></div>
+  <div class="introFoot"><h2>电商内容创作空间</h2><p>从商品素材、分镜到成片，与团队一起完成创作。</p></div>
+ </section>
+ <div class="auth">
+  <form @submit.prevent="login">
+   <div class="wordmark"><i class="iris"></i>拾镜 <span>Studio</span></div>
+   <h1>欢迎回来</h1><p>登录你的团队工作空间</p>
+   <label for="user">团队账号</label><div class="inputLine"><UserRound/><input id="user" required autocomplete="username" v-model.trim="credentials.username" placeholder="输入账号"></div>
+   <label for="pass">密码</label><div class="inputLine"><LockKeyhole/><input id="pass" required :type="reveal?'text':'password'" autocomplete="current-password" v-model="credentials.password" placeholder="输入密码"><button type="button" :aria-label="reveal?'隐藏密码':'显示密码'" @click="reveal=!reveal"><EyeOff v-if="reveal"/><Eye v-else/></button></div>
+   <p v-if="message" class="warn" role="alert">{{message}}</p>
+   <button class="solid" :disabled="working">{{working?'登录中…':'登录'}}<ArrowRight/></button>
+   <small>没有账号？请联系店主或平台运营开通。</small>
+  </form>
+ </div>
+</div>
+<template v-else>
+<div class="frame" :class="{railMini:ui.compact,navOpen:ui.mobile,editorOnly:c.view==='social'}">
+ <template v-if="c.view!=='social'">
+ <button v-if="ui.mobile" class="veil" aria-label="收起导航" @click="ui.mobile=false"></button>
+ <aside class="side">
+  <button class="wordmark" @click="ui.go(admin?'wallet':'desk')" aria-label="拾镜首页"><i class="iris"></i><strong>拾镜</strong> <span>Studio</span></button>
+  <div class="sideMenu" role="navigation" aria-label="主导航">
+   <template v-for="[k,title,icon,_,group] in ui.nav" :key="k">
+    <div v-if="group" class="group">{{group}}</div>
+    <button :class="{selected:page===k}" :aria-current="page===k?'page':null" :title="title" @click="ui.go(k)"><component :is="icon"/><span>{{title}}</span></button>
+   </template>
+  </div>
+  <div class="sideBottom">
+   <button class="sideLink" @click="ui.show('help')" title="使用指南"><CircleHelp/><span>使用指南</span></button>
+   <button v-if="!admin" class="sideLink" title="刷新服务状态" @click="reload"><i :class="['healthDot',{up:health}]"></i><span>{{health?'生产服务在线':'检查生产服务'}}</span><RefreshCw/></button>
+   <div class="who"><button @click="ui.go('account')" title="账号设置"><i>{{ui.initial}}</i><span><b>{{actor.username}}</b><small>{{names[kind]}}</small></span></button>
+   <button aria-label="退出登录" title="退出登录" @click="logout"><LogOut/></button></div>
+  </div>
+ </aside>
+ <div class="shopstrip">
+  <button class="iconOnly" @click="ui.toggle" aria-label="切换导航"><PanelLeft class="desktopIcon"/><Menu class="mobileIcon"/></button>
+  <div class="crumb"><span>{{admin?'平台运营':shop.name}}</span><ChevronRight/><b>{{ui.here}}</b></div>
+  <div class="headTools">
+   <button v-if="session.demo" class="demoChip" @click="ui.show('help')">演示环境</button>
+   <button class="findAll" aria-label="全局搜索" @click="ui.show('search')"><Search/><span>搜索</span><kbd>Ctrl K</kbd></button>
+   <button class="mockMode" v-if="routes.auto?.mock" @click="ui.show('help')">云端模拟</button>
+   <button v-if="!admin" class="credit" @click="ui.go('wallet')" :title="mine?'个人积分':'店铺积分'"><Gem/>{{mine?.points??shop.points}} <span>积分</span></button>
+  </div>
+ </div>
+ </template>
+ <div v-if="ui.layer" class="studioOverlay" @click.self="ui.layer=''">
+  <section role="dialog" aria-modal="true" :aria-label="ui.layer==='search'?'全局搜索':ui.layer==='help'?'使用指南':'内置样片'" :class="{filmBox:ui.layer==='sample'}">
+   <div class="between"><h2>{{ui.layer==='search'?'搜索工作空间':ui.layer==='help'?'使用指南':'通勤包 · 15 秒样片'}}</h2><button class="dismiss iconOnly" @click="ui.layer=''" aria-label="关闭"><X/></button></div>
+   <template v-if="ui.layer==='search'">
+    <div class="inputLine"><Search/><input placeholder="查找页面、商品或近期创作" v-model="ui.query" @keydown.enter.prevent="!$event.isComposing && ui.openItem(ui.results[0])"></div>
+    <button v-for="r in ui.results" class="finder" @click="ui.openItem(r)"><component :is="r.icon"/><span>{{r.title}}<small>{{r.meta}}</small></span><ArrowUpRight/></button>
+    <p v-if="!ui.results.length">没有匹配结果，试试商品名或 SKU。</p>
+   </template>
+   <video v-else-if="ui.layer==='sample'" src="/api/video/demo" playsinline controls autoplay muted></video>
+   <template v-else>
+    <p v-if="session.demo" class="noticebox">当前为独立演示空间。视频在本机生成，渠道、收付款、云端模型均为演练。</p>
+    <template v-if="admin"><h3>店铺与订单</h3><p>在运营后台开店、配置套餐，核实线下实际到账金额和凭证后再确认核销。</p><h3>提现审核</h3><p>先核对提现申请，再登记已完成的线下打款。系统不会自动转账。</p></template>
+    <template v-else>
+     <h3>01　准备商品与分镜</h3><p>选择一个 SKU，补齐场景、细节、功能、主图四类授权素材。可先用参考拆解提取节奏，再创建任务。</p>
+     <h3>02　审核与生成</h3><p>创作者提交分镜后，另一名审核员或店主确认费用和授权。成片生成后由原作者提交复核。</p>
+     <h3>03　交付与结算</h3><p>通过复核后自行发布并登记作品号，店主按凭证登记实收。积分和现金分别记账。</p>
+     <p class="noticebox" v-if="routes.auto?.mock">当前云端接口为本地模拟，不会向视频供应商提交任务。生成视频仍会消耗工作台的测试积分。</p>
+    </template>
+   </template>
+  </section>
+ </div>
+<template v-if="!admin">
+ <!-- board -->
+ <!-- center -->
+</template>
+<!-- payouts -->
+<main class="center manage" v-if="page==='members'&&owner">
+ <div class="title"><h1>团队成员</h1><button class="solid" @click="open('members')"><Plus/>添加成员</button></div>
+ <section class="stagebox"><h3>店铺权限</h3><p>创作者可管理商品并提交分镜。审核员可以批准或退回其他人提交的作品。店主也不能审核本人创建的任务。</p>
+ <p>未划拨的成员共用店铺积分。首次划拨后只从个人余额预扣，失败退回原账户。积分仅用于视频生成。</p>
+ <div class="itemrow" v-for="m in members"><b>{{m.username}}</b><span>{{names[m.kind]}}</span><span class="badge" :class="m.enabled?'ready':'cancelled'">{{m.enabled?'已启用':'已停用'}}</span>
+ <template v-if="m.kind==='editor'||wallet.allowances?.some(v=>v.username===m.username)">
+ <span>{{wallet.allowances?.find(v=>v.username===m.username)?.points??'共享'}} 积分</span>
+ <button class="outline" @click="open('allocate',m)">划拨积分</button></template>
+ <button class="outline" v-if="m.kind!=='owner'" @click="save('members',{...m,kind:m.kind==='editor'?'reviewer':'editor'})">改为{{m.kind==='editor'?'审核员':'创作者'}}</button>
+ <button class="outline" v-if="m.kind!=='owner'" @click="save('members',{...m,enabled:m.enabled?0:1})">{{m.enabled?'停用':'启用'}}</button>
+ </div></section>
+</main>
+<main v-if="page==='account'" class="center manage">
+ <div class="title"><h1>账号设置</h1></div>
+ <section class="stagebox"><h3>{{actor.username}} · {{names[kind]}}</h3><p>修改密码会注销现有会话，包括其他已登录设备。</p>
+ <button class="outline" @click="open('password')">修改密码</button></section>
+</main>
+<main class="center manage" v-if="page==='wallet'">
+ <div class="title"><h1>{{admin?'运营后台':'套餐与积分'}}</h1><div class="actions"><button @click="reload"><RefreshCw/>刷新</button>
+ <button v-if="admin" class="outline" @click="open('shops')">开通店铺</button>
+ <button v-if="admin" class="solid" @click="open('packages')">新增套餐</button>
+ <button v-if="owner" class="outline" @click="open('budget')">设置云端预算</button></div></div>
+ <div class="cards balance" v-if="!admin"><section><small>{{mine?'个人':'店铺'}}可用积分</small><strong>{{mine?.points??shop.points}}</strong><p>本地成片 2 积分 · Ollama 仅计量</p></section>
+ <section><small>云端累计预估成本</small><strong>{{money(shop.spent)}}</strong><p>冻结 {{money(shop.frozen)}} · 累计上限 {{money(shop.cap)}}</p></section>
+ <section><small>默认生产方式</small><strong>本地合成</strong><details class="providerList"><summary>{{routes.auto?.mock?'查看模拟云端模型':'查看可用生产方式'}}</summary><span v-for="r in routes">{{r.label}}</span></details></section></div>
+ <div class="cards balance" v-else><section><small>店铺数</small><strong>{{wallet.shops?.length||0}}</strong></section>
+ <section><small>待核销 · 最近 200 单</small><strong>{{wallet.orders?.filter(x=>x.state==='pending').length||0}}</strong></section>
+ <section><small>已生成视频</small><strong>{{wallet.stats?.find(r=>r.stage==='ready')?.n||0}}</strong></section></div>
+ <template v-if="owner||admin">
+ <h2>积分套餐</h2><div class="cards">
+ <section v-for="pkg in wallet.packages" :key="pkg.id"><b>{{pkg.title}}</b>
+ <strong>{{pkg.points}} <small>积分</small></strong><div class="between"><b>{{money(pkg.fen)}}</b>
+ <button class="outline" v-if="owner" @click="buy(pkg)">创建订单</button>
+ <button v-else class="outline" @click="save('packages',{id:pkg.id,enabled:pkg.enabled?0:1})">{{pkg.enabled?'下架':'上架'}}</button></div></section></div>
+ <section class="stagebox"><h3>订单 · 线下收款</h3><p v-if="!wallet.orders?.length">暂无订单</p>
+ <div class="itemrow" v-for="o in wallet.orders"><div><b>{{o.title}} · {{o.points}} 积分</b><small>{{o.id}}</small></div>
+ <span>{{shopName(o.shop)}} · {{c.format(o.created)}}</span><b>{{money(o.fen)}}</b><span class="badge" :class="o.state">{{names[o.state]}} {{o.refno}}</span>
+ <button v-if="admin&&o.state==='pending'" class="solid" @click="open('pay',o)">核销收款</button>
+ <button v-if="o.state==='pending'" @click="open('cancel',o)">取消订单</button></div></section>
+ </template>
+ <section class="stagebox" v-if="admin"><h3>店铺概况</h3><div class="itemrow" v-for="s in wallet.shops">
+ <b>{{s.name}}</b><span>余额 {{s.points}} 积分</span><span>已用预算 {{money(s.spent)}} / {{money(s.cap)}}</span><span>冻结 {{money(s.frozen)}}</span></div></section>
+ <section v-if="!admin" class="stagebox"><h3>{{owner?'店铺':'我的'}}分镜 Token</h3>
+ <p>Ollama 已记录 {{wallet.usage?.calls??0}} 次分镜调用，输入 {{wallet.usage?.tokensIn??0}}，输出 {{wallet.usage?.tokensOut??0}}。仅计量，不按 Token 扣费。图文改稿与识图在各自页面查看。</p>
+ </section>
+ <section v-if="wallet.memberEvents?.length" class="stagebox"><h3>个人积分流水</h3>
+ <div v-for="l in wallet.memberEvents" class="itemrow"><div><b>{{l.username}} · {{names[l.kind]}}</b><small>{{l.ref}}</small></div><span>{{c.format(l.created)}}</span><b>{{l.delta>0?'+':''}}{{l.delta}}</b><span>个人余额 {{l.balance}}</span></div></section>
+ <section class="stagebox"><h3>积分流水</h3><p v-if="!wallet.ledger?.length">暂无流水</p>
+ <div class="itemrow" v-for="l in wallet.ledger?.filter(v=>admin||!v.member)"><div><b>{{names[l.kind]}} {{l.member?'· '+l.member:''}}</b><small>{{l.ref}}</small></div>
+ <span>{{shopName(l.shop)}} · {{l.actor}}</span><span>{{c.format(l.created)}}</span><b :class="{good:l.delta>0}">{{l.delta>0?'+':''}}{{l.delta}}</b><span>店铺余额 {{l.balance}}</span></div></section>
+ <details v-if="admin||owner" class="stagebox"><summary>最近操作</summary><div class="itemrow" v-for="x in wallet.events"><span>{{x.actor}}</span><span>{{eventName(x.action)}}</span><small>{{x.subject}}</small><span>{{c.format(x.created)}}</span></div></details>
+</main>
+<div v-if="dialog" class="backdrop"><form class="dialog formpanel" @submit.prevent="commit">
+ <button type="button" class="close" aria-label="关闭" @click="dialog=''"><X/></button>
+ <h2>{{({allocate:'划拨积分',withdraw:'申请提现','cash-pay':'登记线下打款','cash-approve':'审核提现','cash-reject':'驳回提现','cash-cancel':'撤回申请',members:'添加成员',shops:'开通店铺',packages:'新增套餐',pay:'核销收款',cancel:'取消订单',orders:'确认下单',budget:'累计云端预算',password:'修改密码'})[dialog]}}</h2>
+ <label v-if="dialog==='allocate'">{{quote.username}} · 划出填正数，收回填负数<input required type="number" min="-1000000" max="1000000" v-model="form.delta"></label>
+ <p v-if="dialog.startsWith('cash-')">{{quote.name}}　{{money(quote.cents)}}　{{quote.id}}</p>
+ <label v-if="['withdraw','cash-pay'].includes(dialog)">金额（分）<input type="number" min="1" required v-model="form.cents"></label>
+ <label v-if="['cash-approve','cash-reject'].includes(dialog)">审核意见<input maxlength="180" required v-model.trim="form.note"></label>
+ <label v-if="dialog==='cash-pay'">已打款凭证号<input minlength="6" required v-model.trim="form.refno">仅登记已完成的线下打款，不进行银行转账。</label>
+ <label v-if="dialog==='shops'">店铺名称<input required maxlength="50" v-model.trim="form.name"></label>
+ <label v-if="dialog==='members'">角色<select required v-model="form.kind"><option value="editor">创作者</option><option value="reviewer">审核员</option></select></label>
+ <label v-if="['members','shops'].includes(dialog)">登录账号<input required v-model.trim="form.username" autocomplete="off" placeholder="3 至 40 位英文或数字"></label>
+ <label v-if="dialog==='password'">当前密码<input required type="password" autocomplete="current-password" v-model="form.current"></label>
+ <label v-if="['members','shops','password'].includes(dialog)">新密码<input required type="password" autocomplete="new-password" v-model="form.password" minlength="12" placeholder="至少 12 位"></label>
+ <label v-if="dialog==='budget'">累计上限（分）<input type="number" required min="0" v-model="form.cap">0 表示禁用。平台按运营配置的单价预估，不代表供应商最终账单。</label>
+ <template v-if="dialog==='packages'"><label>套餐名称<input required v-model.trim="form.title"></label><label>积分<input type="number" required min="1" v-model="form.points"></label></template>
+ <p v-if="quote.title">{{quote.title}}　{{money(quote.fen)}}　{{quote.points}} 积分</p>
+ <p v-if="dialog==='orders'">下单后请联系运营人员线下付款。核销后积分到账，本操作不会自动扣款。</p>
+ <p v-if="dialog==='cancel'">取消后无法继续核销该订单。</p>
+ <label v-if="dialog==='pay'">真实银行流水号<input required minlength="6" v-model.trim="form.refno"></label>
+ <label v-if="['packages','pay'].includes(dialog)">{{dialog==='pay'?'实收金额':'价格'}}（分）<input required min="1" type="number" v-model="form.fen"></label>
+ <button class="solid" :disabled="working">{{dialog==='pay'?'已核对收款，发放积分':'确认'}}</button>
+</form></div>
+</div>
+</template>
+<div v-if="message&&session" class="toast" role="status">{{message}}</div>

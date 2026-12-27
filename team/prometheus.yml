@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 10s
+scrape_configs:
+  - job_name: studio
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: [studio:9091]
+  - job_name: production
+    static_configs:
+      - targets: [engine:8000]

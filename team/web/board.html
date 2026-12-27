@@ -1,0 +1,64 @@
+<main class="center board" v-if="page==='board'&&!admin">
+ <div class="title">
+   <div><h1>制片看板</h1><p>{{board.b.truncated?'最近更新的 200 条任务':'店铺全部商品任务'}} · {{board.b.asOf?c.format(board.b.asOf)+' 更新':'同步中'}} · 每 15 秒刷新</p></div>
+   <div class="actions"><button class="flat" @click="board.refresh" :disabled="board.b.busy"><RefreshCw :class="{spin:board.b.busy}"/>刷新</button>
+   <button class="solid" v-if="c.editable" @click="prod.catalog"><Plus/>新建创作</button></div>
+ </div>
+ <section class="boardKpi">
+   <div class="kpiCard" v-for="[k,title,desc,ico] in [['mine','待我处理','按你的角色分配','ListChecks'],['ready','已生成视频','包含待复核成片','Clapperboard'],['out','成片已过审','可交付与已发布','CheckCircle2'],['points','已结算积分','仅统计出片消耗','Gem']]">
+     <div>{{title}}<component :is="ico"/></div><strong>{{board.metrics[k]}}</strong><small>{{desc}}</small>
+   </div>
+ </section>
+ <p class="warn" v-if="board.b.error">{{board.b.error}}</p>
+ <section class="surface listPanel">
+  <div class="boardBar">
+   <div class="boardTabs"><button v-for="(name,k) in board.tabs" :aria-pressed="board.b.tab===k" @click="board.b.tab=k">{{name}}<i v-if="k==='risk'&&board.metrics.risk">{{board.metrics.risk}}</i></button></div>
+   <div class="boardControls">
+    <label><Search/><input type="search" placeholder="搜索标题、SKU 或编号" aria-label="筛选制片任务" v-model="board.b.query"></label>
+    <select aria-label="筛选创作者" v-model="board.b.who"><option value="">全部创作者</option><option v-for="name in board.authors">{{name}}</option></select>
+   </div>
+  </div>
+  <div class="jobGrid gridHead"><span>创作任务</span><span>制作进度</span><span>创作者</span><span>视频生成</span><span>更新时间</span><span></span></div>
+  <button class="jobGrid jobRow" v-for="t in board.items.slice(board.b.offset,board.b.offset+10)" :key="t.id" @click="board.detail(t.id)">
+   <div class="boardName"><img loading="lazy" v-if="t.cover" :src="'/api/images/'+t.cover" alt=""><i class="fileMark" v-else><ImageIcon/></i><div><b>{{t.brief}}</b><small>{{t.sku}} {{t.edition?' · V'+t.edition:''}}</small></div></div>
+   <div class="stepBars" :class="t.returned?'rejected':t.idState"><b>{{t.returned?'分镜退回':t.label}}</b><span><i v-for="n in 5" :class="{lit:n<=t.step+1}"></i></span></div>
+   <div class="boardAuthor"><i>{{t.author[0].toUpperCase()}}</i>{{t.author}}</div>
+   <div class="boardModel">{{board.providers[t.provider||t.route]||t.route}}<small>{{t.stage==='ready'?t.charge+' 积分':t.stage==='rendering'?t.progress+'%':'未结算'}}</small></div>
+   <time>{{c.format(t.updated)}}</time><ChevronRight/>
+  </button>
+  <div class="blank" v-if="!board.items.length"><FolderOpen/><b>{{board.b.busy?'正在同步任务':board.b.error?'暂时无法加载':board.b.rows.length?'当前条件下没有任务':'还没有商品任务'}}</b><button v-if="board.b.rows.length" @click="board.reset">清空筛选</button><button v-else-if="c.editable" @click="prod.catalog">选择商品开始创作</button></div>
+  <div class="boardFoot"><small>共 {{board.items.length}} 条任务</small><button :disabled="!board.b.offset" @click="board.b.offset-=10">上一页</button>{{1+board.b.offset/10}} / {{Math.max(1,Math.ceil(board.items.length/10))}}<button :disabled="board.b.offset+10>=board.items.length" @click="board.b.offset+=10">下一页</button></div>
+ </section>
+ <div class="boardShade" v-if="board.active" @click.self="board.close">
+   <section class="boardDrawer" role="dialog" aria-modal="true" aria-label="制片详情">
+    <div class="drawerTop between"><strong>制片详情</strong><button class="dismiss iconOnly" aria-label="关闭详情" @click="board.close"><X/></button></div>
+    <div class="drawerBody">
+     <span class="badge">{{board.active.returned?'分镜退回':board.active.label}}</span>
+     <h2>{{board.active.brief}}</h2>
+     <small>{{board.active.product}} · {{board.active.sku}} · {{board.active.author}}</small>
+     <div class="filmFacts">
+      <video ref="preview" v-if="board.active.stage==='ready'" :key="board.active.id" controls playsinline preload="metadata" :src="'/api/video/'+board.active.id" @error="board.b.problem='视频暂不可用，请核对原任务的素材授权。'"></video>
+      <div><b>{{board.active.mode==='ai'?'AI 分镜':'模板分镜'}} · {{board.providers[board.active.provider||board.active.route]||board.active.route}}</b>
+        <p v-if="board.b.trace">第 {{board.b.trace.turn}} 轮 · {{board.b.trace.tokens}} Token · {{board.active.charge}} 积分</p>
+        <p v-if="board.active.route!=='local'&&board.active.environment==='mock'">云端模拟 · 本地合成</p>
+        <button v-for="(shot,n) in board.b.trace?.shots" class="captionRow" :disabled="board.active.stage!=='ready'" @click="board.seek($refs.preview,n)" :title="board.active.stage==='ready'?'跳到第 '+(n+1)+' 镜':''"><i>0{{n+1}}</i>{{shot.caption}}<small>{{shot.seconds}}s</small></button>
+      </div>
+     </div>
+     <p class="noticebox" v-if="board.b.problem||board.b.trace?.reason">{{board.b.problem||board.b.trace.reason}}</p>
+     <p class="pMemo" v-if="board.active.memo||board.b.trace?.note">审核意见 · {{board.active.memo||board.b.trace.note}}</p>
+     <div v-if="board.active.channel" class="releaseStats">{{board.active.channel}} · 已登记发布 <b v-if="owner">实收 {{prod.money(board.active.paid)}}</b></div>
+     <h3>生产记录</h3>
+     <p v-if="!board.b.trace&&!board.b.problem">正在读取审核记录…</p>
+     <div class="trail" v-for="(log,n) in board.b.trace?.events">
+       <div><b>{{log.subject===board.active.eid&&log.action==='submit'?'提交成片复核':log.subject===board.active.eid&&log.action==='reject'?'成片退回':board.events[log.action]||log.action}}</b> · {{log.actor}}<time>{{c.format(log.created)}}</time></div>
+       <small v-if="log.note">{{log.note}}</small>
+     </div>
+     <small>任务编号 · {{board.active.id}}</small>
+    </div>
+    <div class="drawerFoot">
+     <button class="outline" v-if="board.canExport(board.edition)" :disabled="board.b.packing" @click="board.pack(board.edition)"><Download/>下载交付包</button>
+     <button class="solid" @click="board.goto(board.active)">{{board.active.action}}<ArrowRight/></button>
+    </div>
+   </section>
+ </div>
+</main>

@@ -1,0 +1,124 @@
+<div class="social" v-if="c.view==='social'">
+ <div class="sjbar"><button class="sjlogo" @click="lab.tab('start')"><i class="iris"></i>拾镜 <small>Studio</small></button>
+ <div class="sjnav"><button v-for="(v,k) in {start:'创作',recipes:'配方库',library:'我的工程'}" @click="lab.tab(k)" :class="{active:s.tab===k}">{{v}}</button></div>
+ <div class="sjright"><span :class="online?'online':''">{{online?'本地 Qwen 在线':'本地排版'}}</span><button @click="lab.legacy"><Boxes/>电商工作台</button></div></div>
+ <div class="sjmain">
+ <div v-if="s.error" role="alert" class="sjerror">{{s.error}}<button @click="s.error=''"><X/></button></div>
+ <div v-if="s.busy" class="sjbusy" role="status"><Loader class="spin"/>{{s.busy}} {{s.progress>0&&s.progress<100?s.progress+'%':''}}</div>
+ <fieldset :disabled="!!s.busy">
+ <template v-if="s.tab==='start'">
+  <div class="sjintro"><div class="sjmono"><WandSparkles/> 创作编辑器</div>
+   <h1>视频与图文创作</h1><p>描述你的想法，或上传参考素材生成可编辑的初稿。</p>
+  </div>
+  <section class="composer">
+   <div class="sjline"><div class="seg"><button :class="{on:s.kind==='video'}" @click="lab.mode('video')"><Film/>短视频</button><button :class="{on:s.kind==='post'}" @click="lab.mode('post')"><PanelsTopLeft/>图文轮播</button></div>
+   <button class="mutelink" @click="lab.tab('recipes')">选择创作配方 <ChevronRight/></button></div>
+   <div v-if="s.recipe" class="chip">Popost · {{s.recipe.name}} <button @click="s.recipe=null"><X/></button></div>
+   <textarea v-model="s.prompt" maxlength="900" aria-label="创作要求" placeholder="我想做一条周末徒步指南，保留参考片的节奏，用自己的素材，开场先讲一个新手常犯的错误…"></textarea>
+   <div class="sjlink"><span>↗</span><input type="url" v-model.trim="s.url" @input="lab.invalidateLink" placeholder="粘贴公开社媒链接或媒体直链（可选）" maxlength="2048" aria-label="参考链接"><button :disabled="!s.url" @click="lab.link">解析</button></div>
+   <p class="sjinfo" v-if="s.link">已提取{{s.link.level}}　{{s.link.context?.slice(0,96)}}</p>
+   <div class="sjline filebar">
+    <label class="sjfile"><Plus/>参考视频 / 图文<input type="file" accept="video/mp4,image/jpeg,image/png,image/webp" multiple @change="lab.upload($event,'refs')"></label>
+    <label class="sjfile"><ImagePlus/>我的成片素材<input type="file" multiple accept="video/mp4,image/jpeg,image/png,image/webp" @change="lab.upload($event,'media')"></label>
+    <small>MP4 3–60 秒 · 图片或视频每份 ≤10 MB</small>
+   </div>
+   <template v-for="key in ['refs','media']"><div class="sjmedia" v-if="s[key].length"><small>{{key==='refs'?'仅参考':'进成片'}}</small>
+    <div v-for="(m,i) in s[key]"><img :src="'data:image/jpeg;base64,'+m.thumb"><small>{{m.cuts!==null?m.duration+'s · '+m.cuts.length+' 切点':'图片'}}</small><button @click="key==='refs'?lab.removeRef(i):s.media.splice(i,1)" aria-label="移除"><X/></button></div>
+   </div></template>
+   <div class="sjline controlbar">
+    <select v-model="s.ratio" aria-label="画幅"><option v-for="k in ['9:16','3:4','1:1','16:9']">{{k}}</option></select>
+    <select v-model.number="s.count" aria-label="分段数"><option v-for="n in 12" :value="n">{{n}} {{s.kind==='video'?'镜':'页'}}</option></select>
+    <label><input type="checkbox" v-model="s.ai">本地 AI 编排</label>
+    <button class="sjprimary" @click="lab.create"><Sparkles/>生成可编辑工程</button>
+   </div>
+  </section>
+  <div class="studiohint">参考只用于分析结构。仅使用有权处理的素材，链接受限时可上传原文件。</div>
+  <div class="sjline sectionhead"><h2>选一种视觉风格</h2><small>点击套用 · 可逐页更换</small></div>
+  <div class="themegrid">
+   <button v-for="t in lab.themes" @click="lab.use(t)" :class="{chosen:s.theme===t[0]}">
+    <div class="sjart" :class="t[0]"><span>{{t[4]}}</span><b>{{t[1]}}</b><i></i><strong v-if="s.theme===t[0]"><CheckCircle2/></strong></div>
+    <div class="sjline"><b>{{t[3]}}</b><small>{{t[2]}}</small></div>
+   </button>
+  </div>
+ </template>
+ <template v-if="s.tab==='recipes'">
+  <div class="sectionhead sjline"><h1>创作配方</h1><button class="sjghost" @click="lab.tab('start')">回到创作</button></div>
+  <p>Popost 4.6.28　·　© CLIPCAT AI LTD　·　<a href="https://github.com/PopostAI/popost/blob/main/LICENSE" target="_blank" rel="noopener">查看许可 ↗</a></p>
+  <p>本机参考库 · 选择配方后，本地模型读取叙事建议，使用拾镜的独立版式生成草稿。</p>
+  <div class="sjline find"><input v-model="s.search" placeholder="按主题、名称或场景搜索"><select v-model="s.platform"><option value="">全部平台</option><option v-for="p in lab.platforms">{{p}}</option></select><span>{{lab.matches.length}} 条</span></div>
+  <div class="recipegrid"><button v-for="t in lab.matches" @click="lab.choose(t)"><small>{{t.platform}}</small><h3>{{t.name}}</h3><p>{{t.summary}}</p><b>选用配方 ↗</b></button></div>
+  <p v-if="!lab.matches.length">{{s.templates.length?'没有匹配的配方。':'本机未加载 Popost 参考库，仍可使用独立风格。'}}</p>
+ </template>
+ <template v-if="s.tab==='library'">
+  <div class="sectionhead sjline"><h1>我的工程</h1><label class="sjfile"><FolderOpen/>导入本机工程 JSON<input type="file" accept=".json" @change="lab.restore"></label><button class="sjprimary" @click="lab.tab('start')"><Plus/>创建工程</button></div>
+  <div class="recipegrid"><button v-for="item in s.items" @click="lab.open(item.id)">
+   <small>{{item.kind==='video'?'短视频':'图文轮播'}}　/　{{item.ratio}}　·　{{item.count}} 段</small>
+   <h3>{{item.name}}</h3><b>继续编辑　↗</b></button></div>
+  <p v-if="!s.items.length">还没有社媒工程。商品项目仍保存在商品工作台。</p>
+ </template>
+ <template v-if="s.tab==='edit'&&s.project">
+  <div class="sjline editorhead"><input v-model="s.project.name" aria-label="工程名" maxlength="64">
+   <small>{{lab.dirty?'未保存':'已保存 · v'+s.rev}}</small>
+   <button @click="lab.save(true)" :disabled="!lab.valid">另存</button>
+   <button class="sjghost" @click="lab.save()" :disabled="!lab.valid">保存工程</button>
+   <button class="sjghost" @click="lab.output(true)" :disabled="!lab.valid"><Download/>图文与工程包</button>
+   <button class="sjprimary" @click="lab.output(false)" :disabled="!lab.valid" v-if="s.project.kind==='video'"><Film/>生成 MP4</button>
+  </div>
+  <div class="sjline resultrow" v-if="s.ready"><CheckCircle2/>导出成功
+    <a class="sjprimary" :href="s.ready.url" :download="s.project.name+(s.ready.archive?'.zip':'.mp4')">下载{{s.ready.archive?' PNG 和工程 ZIP':' MP4'}}</a>
+    <button v-if="!s.ready.archive" @click="s.ready=null">返回画布</button></div>
+  <div class="editgrid">
+   <section class="edleft">
+    <div class="rewrite"><b>转为商品分镜</b><p>提取标题作为创作意图，按所选规格重新检索授权图片。四镜共 15 秒时可沿用时长。</p>
+    <select style="width:100%;margin-bottom:10px" aria-label="关联商品" :value="c.sid" @change="c.reference.choose($event.target.value)"><option v-for="sku in c.skus" :value="sku.id">{{sku.code}} · {{sku.color}}</option></select>
+    <button class="sjghost" style="margin-bottom:15px" @click="prod.fromSocial" :disabled="!c.live||lab.dirty">用此创意创建商品任务</button>
+    <small v-if="lab.dirty">请先保存工程</small></div>
+    <div class="sjline"><b>段落序列</b><small :class="{bad:lab.total>60}">{{lab.total}} / 60 秒</small></div>
+    <button class="seq" v-for="(p,i) in s.project.pages" :class="{active:s.idx===i}" @click="s.idx=i;s.ready=null">
+     <span>{{String(i+1).padStart(2,'0')}}</span><b>{{p.title||'空白页'}}</b><small>{{p.locked?'◆ ':''}}{{p.seconds}}s</small>
+    </button>
+    <div class="sjline reorder">
+     <button @click="lab.modify(-1)" :disabled="!s.idx">上移</button><button @click="lab.modify(1)" :disabled="s.idx===s.project.pages.length-1">下移</button>
+     <button @click="lab.modify('copy')" :disabled="s.project.pages.length===12">复制</button><button @click="lab.modify('delete')" :disabled="s.project.pages.length===1">删除</button>
+    </div>
+    <div class="rewrite"><b><Sparkles/>AI 修改</b><p>{{s.structure||'根据当前工程和你的要求，修改未锁定的段落。'}}</p>
+     <textarea v-model="s.note" maxlength="320" placeholder="例如，开场用一句提问，结尾简短些"></textarea>
+     <button class="sjghost" :disabled="!s.note.trim()||!lab.valid||s.project.pages.every(p=>p.locked)" @click="lab.revise">重写未锁定文案</button>
+     <p v-if="s.meter">{{s.meter.model}}<br>本轮输入 {{s.meter.input}} · 输出 {{s.meter.output}} Token</p>
+    </div>
+   </section>
+   <div>
+   <div class="sjcanvas">
+    <video v-if="s.ready&&!s.ready.archive" :src="s.ready.url" controls playsinline></video>
+    <template v-else><small v-if="!lab.valid">检查工程名和时长，每段最多 12 秒，合计不超过 60 秒。</small>
+     <small v-else-if="s.previewIssue">{{s.previewIssue}}</small>
+     <img v-else-if="s.preview" :src="s.preview" alt="工程画布预览">
+     <span v-if="s.loading&&lab.valid">刷新预览…</span></template>
+   </div>
+   <div class="sjline track"><button v-for="(p,i) in s.project.pages" :style="{flex:p.seconds}" @click="s.idx=i;s.ready=null" :class="{active:s.idx===i}">{{i+1}}</button></div>
+   <div class="sjline playback"><select v-model="s.project.kind"><option value="video">视频</option><option value="post">图文</option></select>
+    <select v-model="s.project.ratio"><option v-for="r in ['9:16','3:4','1:1','16:9']">{{r}}</option></select>
+    <label v-if="s.project.kind==='video'"><input type="checkbox" v-model="s.project.music">原创配乐</label></div>
+   </div>
+   <section class="edright" v-if="lab.current">
+    <div class="sjline"><b>编辑第 {{s.idx+1}} 段</b><label><input type="checkbox" v-model="lab.current.locked">AI 重写锁定</label></div>
+    <label>栏目标识<input v-model="lab.current.label" maxlength="26"></label>
+    <label>标题<input v-model="lab.current.title" maxlength="40"></label>
+    <label>正文<textarea maxlength="108" v-model="lab.current.body"></textarea></label>
+    <div class="sjline fields"><label>对齐<select v-model="lab.current.align"><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option></select></label>
+     <label>字色<input type="color" :value="lab.current.ink||'#ffffff'" @input="lab.current.ink=$event.target.value"></label>
+     <button @click="lab.current.ink=null">自动色</button></div>
+    <label>标题字号 {{lab.current.size}}<input type="range" min="36" max="108" v-model.number="lab.current.size"></label>
+    <label>上下位置 {{lab.current.position}}%<input type="range" min="5" max="85" v-model.number="lab.current.position"></label>
+    <div class="sjline fields"><label>时长<select v-model.number="lab.current.seconds"><option v-for="i in 12" :value="i">{{i}} 秒</option></select></label>
+    <label>动效<select v-model="lab.current.motion"><option value="rise">文字上浮</option><option value="zoom">缓慢推近</option><option value="still">静止</option></select></label>
+    <label>背景<select v-model="lab.current.theme"><option v-for="t in lab.themes" :value="t[0]">{{t[3]}}</option></select></label></div>
+    <div class="sjline"><label class="sjfile"><ImagePlus/>{{lab.current.asset?'替换素材':'添加图片或 MP4'}}<input type="file" accept="video/mp4,image/jpeg,image/png,image/webp" @change="lab.upload($event,'page')"></label><button v-if="lab.current.asset" @click="lab.current.asset=null">移除</button></div>
+    <label v-if="lab.current.asset">暗化 {{lab.current.shade}}%<input type="range" min="0" max="90" v-model.number="lab.current.shade"></label>
+    <label v-if="lab.current.asset?.endsWith('.mp4')">素材起点（秒）<input type="number" min="0" max="60" step="0.1" v-model.number="lab.current.offset">片段不足时停在末帧，导出不含原声。</label>
+   </section>
+  </div>
+ </template>
+ </fieldset>
+ </div>
+</div>

@@ -1,0 +1,5 @@
+<label v-if="c.mode==='ai'&&!c.timing">导演分镜<select v-model.number="c.director"><option :value="0">按创意自动规划 · 3–7 镜</option><option v-for="n in [3,4,5,6,7]" :value="n">{{n}} 镜</option><option :value="-1">经典四镜</option></select></label>
+<p v-if="c.engine==='local'">本地使用原图运镜，不生成新的物体动作。</p>
+<label>视频生产方式<select v-model="c.engine"><option v-for="(q,k) in routes" :value="k">{{q.label}} · {{q.points}} 积分{{k==="local"?"":" / 云端镜头"}} {{q.fen?' / 上限 '+money(q.fen):''}}</option></select></label>
+<p v-if="routes[c.engine]?.mock">仅演练调度，需店主先设置测试预算。每个云端镜头最长 5 秒。</p>
+<label class="agree" v-if="c.engine!=='local'"><input type="checkbox" v-model="c.consent">{{routes[c.engine]?.mock?'使用离线模拟，由本机生成，仅消耗测试积分':'允许将所选镜头的图片与指令发送至所选供应商，经典模式只发送首镜'}}</label>

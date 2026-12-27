@@ -1,0 +1,7 @@
+**
+!engine/*.py
+!engine/requirements.txt
+!team/requirements.txt
+!team/pipeline/*.py
+!assets/lookbook.png
+!assets/demo.mp4

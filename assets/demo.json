@@ -1,0 +1,32 @@
+{
+  "name": "燕麦白 · 通勤托特包",
+  "brand": "LENTO",
+  "music": true,
+  "style": "editorial",
+  "shots": [
+    {
+      "asset": "demo1",
+      "caption": "把清晨，挎在肩上",
+      "detail": "燕麦白通勤托特包",
+      "seconds": 3
+    },
+    {
+      "asset": "demo2",
+      "caption": "一针一线，细看质感",
+      "detail": "焦糖色提手  /  细密车线",
+      "seconds": 4
+    },
+    {
+      "asset": "demo3",
+      "caption": "装得下日常的喜欢",
+      "detail": "手账、钥匙，还有耳机",
+      "seconds": 4
+    },
+    {
+      "asset": "demo4",
+      "caption": "轻装，去上班",
+      "detail": "燕麦白  ·  帆布托特包",
+      "seconds": 4
+    }
+  ]
+}

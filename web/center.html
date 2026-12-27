@@ -1,0 +1,167 @@
+<main class="center" v-if="c.view==='catalog'">
+ <div class="title">
+  <div><div class="eyebrow">资产管理 <ChevronRight/> {{c.products.length}} 款商品 · {{c.skus.length}} 个 SKU</div><h1>商品资产中心</h1></div>
+  <div class="actions"><button class="flat" @click="c.route"><RefreshCw/>刷新</button><button class="solid" @click="c.open('products')"><Plus/>新建商品</button></div>
+ </div>
+ <div class="library">
+  <aside class="rail">
+   <h3>商品目录</h3><label class="search"><Search/><input v-model="c.query" placeholder="商品、品牌、SKU 编码"></label>
+   <button class="entry" v-for="p in c.results" :key="p.id" :class="{sel:p.id===c.pid}" @click="c.pick(p.id)">
+    <div class="thumbnail"><img v-if="cover(p.id)" :src="'/api/images/'+cover(p.id)" alt=""><Package v-else/></div>
+    <div><b>{{p.name}}</b><small>{{p.brand}} · {{p.active?c.skus.filter(s=>s.product===p.id).length+' 个规格':'已停用'}}</small></div>
+   </button>
+   <p v-if="!c.results.length">暂无匹配商品</p>
+  </aside>
+  <section class="stagebox" v-if="c.product">
+   <div class="between"><div><div class="mark">{{c.product.brand}}　/　商品版本 {{c.product.rev}}</div><h2>{{c.product.name}} <small v-if="!c.product.active">已停用</small></h2></div>
+    <div class="row"><button class="flat" @click="c.audit(c.product.id)"><History/>记录</button><button class="flat" @click="c.open('products',c.product)"><Pencil/>编辑商品</button>
+    <button class="outline" @click="c.open('skus')"><Plus/>新增 SKU</button></div>
+   </div>
+   <div class="variants">
+    <button v-for="s in c.variants" :key="s.id" :class="{sel:s.id===c.sid}" @click="c.pick(c.pid,s.id)">
+     <span>{{s.color}} · {{s.spec}} {{s.active?'':'(已停用)'}}</span><small>{{s.code}}</small>
+    </button>
+   </div>
+   <template v-if="c.sku">
+    <div class="facts"><div class="between"><b>已确认的商品信息</b><div class="row">
+     <button @click="c.audit(c.sku.id)">变更记录</button><button @click="c.open('skus',c.sku)"><Pencil/>编辑 SKU</button>
+    </div></div><div>{{c.sku.facts}}</div></div>
+    <div class="between sectiontitle"><h3>规格素材 <small>{{c.images.length}} 张</small></h3>
+     <div class="row"><select v-model="c.rights" aria-label="筛选授权状态"><option value="全部">全部状态</option><option>可用</option><option>不可用</option></select>
+      <button class="outline" @click="c.open('media')"><ImagePlus/>添加素材</button></div></div>
+    <div class="filters"><button v-for="a in ['全部',...c.angles]" :class="{cur:c.filter===a}" @click="c.filter=a">{{a}}</button></div>
+    <div class="gallery" v-if="c.shown.length">
+     <div class="tile" v-for="m in c.shown" :key="m.id">
+      <button @click="c.open('media',m)" :aria-label="'编辑'+m.angle+'素材'"><img :src="'/api/images/'+m.asset" loading="lazy"><span>{{m.angle}}</span></button>
+      <div class="tilemeta"><b :title="m.tags">{{m.tags}}</b><div class="between"><small :class="m.usable?'good':'warn'">{{m.usable?'● 可用':m.reason}}</small><button @click="c.audit(m.id)" title="查看素材记录"><History/></button></div></div>
+     </div>
+    </div>
+    <button v-else class="empty" @click="c.open('media')"><ImagePlus/>暂无匹配的素材，点击上传</button>
+    <div class="launch between"><div><strong>{{c.available.length}} / 4 类镜头可用</strong>
+      <small>{{!c.live?'该商品或规格已停用':c.available.length===4?'素材齐全，可以生成分镜':'缺少 '+c.angles.filter(a=>!c.available.includes(a)).join('、')+'，可先创建补图任务'}}</small></div>
+     <button class="solid" @click="c.begin" :disabled="!c.live"><Sparkles/>发起 Agent 创作</button></div>
+   </template>
+   <button class="empty" v-else @click="c.open('skus')"><Plus/>为这个商品添加第一个 SKU</button>
+  </section>
+ </div>
+</main>
+
+<main class="center" v-if="c.view==='flows'">
+ <div class="title"><div><div class="eyebrow">内容生产 <ChevronRight/> LangGraph</div><h1>Agent 工作流</h1></div>
+ <div class="actions"><button class="flat" @click="c.route"><RefreshCw/>刷新</button><button class="solid" @click="c.go('catalog')"><Plus/>选择商品创作</button></div></div>
+ <div class="library">
+  <aside class="rail"><h3>创作任务 <small>{{c.runs.length}}</small></h3>
+   <button v-for="run in c.runs" :key="run.id" class="entry" :class="{sel:c.r?.id===run.id}" @click="c.select(run.id)" :disabled="c.pending">
+    <div><b>{{c.skuLabel(run.sku)}}</b><small>{{run.brief}}</small><div class="between"><em>{{c.labels[run.state]}}</em><small>{{c.format(run.changed)}}</small></div></div>
+   </button>
+   <p v-if="!c.runs.length">尚未创建任务</p>
+  </aside>
+  <section class="stagebox" v-if="c.r">
+   <div class="between"><div><div class="mark">{{c.r.command.snapshot.product.brand}} / {{c.r.command.snapshot.sku.code}}</div>
+    <h2>{{c.r.command.snapshot.product.name}} · {{c.r.command.snapshot.sku.color}}</h2></div>
+    <div class="row"><button class="flat" @click="c.audit(c.r.id)"><History/>任务记录</button><button class="outline" @click="c.backToSku">查看 SKU</button></div></div>
+   <p class="brief">{{c.r.command.brief}}</p>
+   <div class="pipeline"><span v-for="(name,i) in ['核对 SKU','素材检索','规划分镜','人工确认','成片导出']"
+    :class="{done:i<phaseNo,at:i===phaseNo}"><CheckCircle2 v-if="i<phaseNo"/><i v-else>{{i+1}}</i>{{name}}</span></div>
+   <div v-if="c.r.state==='running'" class="waiting"><Loader class="spin"/>正在执行任务，离开页面后仍会继续</div>
+   <template v-else>
+    <div v-if="c.r.state==='failed'" class="noticebox">任务中断，可从已保存的检查点重试。<button class="outline" @click="c.resume('retry')" :disabled="c.pending">重试</button></div>
+    <p v-if="c.r.state==='cancelled'">任务已取消，历史记录仍可查看。</p>
+    <div class="noticebox" v-if="c.gated&&['missing','review'].includes(c.r.state)">{{c.gated}}</div>
+    <template v-if="c.r.state==='missing'">
+     <h3>还需要 {{c.r.result.missing.length}} 类素材</h3><p>只使用当前 SKU 授权有效的图片。请补充素材或核对授权后继续。</p>
+     <div class="missing"><button v-for="a in c.r.result.missing" @click="c.backToSku(a)"><ImagePlus/>补充{{a}}图</button></div>
+    </template>
+    <template v-if="c.r.state==='review'&&c.editing">
+     <div class="between sectiontitle"><h3>确认分镜</h3><small>{{c.r.result.mode}} · 第 {{c.r.result.round}} 轮</small></div>
+     <div class="noticebox" v-for="w in c.r.result.warnings">{{w}}</div>
+     <div v-for="(shot,i) in c.editing.shots" :key="i" class="shotrow">
+      <img :src="'/api/images/'+shot.asset" :alt="choice(i).angle">
+      <div class="shottext">
+       <div class="between"><b>0{{i+1}}　{{choice(i).angle}} · {{shot.seconds}} 秒</b><small>SKU 依据　{{shot.detail}}</small><label class="agree pin" v-if="c.r.command.mode==='ai'"><input type="checkbox" v-model="c.locked" :value="i" :disabled="!c.locked.includes(i)&&c.locked.length===3" :aria-label="'保留镜头'+(i+1)">重写时保留</label></div>
+       <input v-model="shot.caption" maxlength="16" :aria-label="'审核标题'+(i+1)">
+       <select v-model="shot.asset" :aria-label="'候选图'+(i+1)"><option v-for="o in choice(i).options" :value="o.asset">{{o.tags}}</option></select>
+       <small>检索词「{{choice(i).query}}」 · {{hit(i)?.hits.length?'匹配 '+hit(i).hits.join('、'):'按同规格和镜头类型选取'}} · {{choice(i).options.length}} 张候选</small>
+      </div>
+     </div>
+     <div class="between revise" v-if="c.r.command.mode==='ai'"><input placeholder="填写修改意见，只重写未保留的镜头" maxlength="160" v-model="c.note"><button class="outline" :disabled="!c.note.trim()||!!c.gated||c.pending||!c.editing.shots.every(x=>x.caption.trim())" @click="c.resume('rewrite')">退回重写</button></div>
+     <div class="between"><label class="agree"><input type="checkbox" v-model="c.confirm">已核实图片、授权与文案</label>
+       <label class="agree"><input type="checkbox" v-model="c.editing.music">成片配乐</label></div>
+    </template>
+    <div class="between launch" v-if="['missing','review'].includes(c.r.state)">
+      <button class="flat" @click="c.resume('cancel')" :disabled="c.pending">取消任务</button>
+      <div class="row">
+       <button class="outline" :disabled="c.pending" @click="c.resume('refresh')">{{c.r.state==='missing'?'补齐后继续':'按最新资料重新匹配'}}</button>
+       <button v-if="c.r.state==='review'" class="solid" :disabled="!c.confirm||c.pending||!!c.gated||!c.editing?.shots.every(x=>x.caption.trim())" @click="c.resume('approve')"><Film/>确认生成</button>
+      </div>
+    </div>
+    <template v-if="c.r.state==='approved'">
+     <div class="noticebox" v-if="c.r.blocked">已暂停交付 · {{c.r.blocked}}。请回到商品资产中心发起新任务。</div>
+     <div class="finished" v-else-if="c.r.movie?.state==='ready'">
+      <video :key="c.r.movie.id" controls playsinline :src="'/api/video/'+c.r.movie.id"></video>
+      <div><div class="good">● 成片已就绪</div><h2>{{c.r.movie.plan.name}}</h2>
+       <p>15 秒 · 1080 × 1920 · {{c.r.movie.plan.music?'含配乐':'静音'}}</p>
+       <p v-for="(s,i) in c.r.movie.plan.shots">0{{i+1}}　{{s.caption}}</p>
+       <button class="solid" @click="prod.submit" :disabled="prod.z.busy">提交成片复核</button> <p class="warn" v-if="prod.z.error">{{prod.z.error}}</p>
+       <a class="outline" :href="'/api/video/'+c.r.movie.id" :download="c.r.movie.plan.name+'.mp4'"><Download/>下载成片</a></div>
+     </div>
+     <div class="waiting" v-else-if="['running','queued'].includes(c.r.movie?.state)"><Loader class="spin"/>渲染中 {{c.r.movie.progress}}%</div>
+     <div v-else class="waiting">尚未完成渲染 <button class="outline" @click="c.resume('render')" :disabled="c.pending">重试导出</button></div>
+    </template>
+    <details class="trace" v-if="c.r.result.steps"><summary>执行过程与用量 · {{c.r.result.steps.length}} 步</summary>
+     <p v-for="s in c.r.result.steps"><b>{{s.name}}</b>　{{s.detail}}</p>
+     <p v-for="u in c.r.result.usage">第 {{u.round||1}} 轮 · {{u.model}}　输入 {{u.input??'未知'}} / 输出 {{u.output??'未知'}} Token</p></details>
+   </template>
+   <p v-if="c.error" class="warn">{{c.error}}</p>
+  </section>
+  <section class="stagebox" v-else><button class="empty" @click="c.go('catalog')"><Package/>选择商品与具体 SKU，开始第一次创作</button></section>
+ </div>
+</main>
+<div class="backdrop" v-if="c.form||c.newFlow||c.events" @click.self="c.close">
+ <div class="dialog formpanel" role="dialog">
+  <button class="close" @click="c.close" aria-label="关闭表单"><X/></button>
+  <form v-if="c.form" @submit.prevent="c.save">
+   <h2>{{c.form.id?'编辑':'新增'}}{{c.formTitles[c.kind]}}</h2>
+   <template v-if="c.kind==='products'">
+    <label>商品名称<input required v-model.trim="c.form.name" maxlength="36" placeholder="如 城市通勤托特包"></label>
+    <label>品牌字标<input required v-model.trim="c.form.brand" maxlength="16" placeholder="将显示在视频左上角"></label>
+   </template>
+   <template v-if="c.kind==='skus'">
+    <label>SKU 编码<input required maxlength="40" v-model.trim="c.form.code" placeholder="如 TOTE-OAT-S"></label>
+    <div class="duo"><label>颜色<input required v-model.trim="c.form.color" maxlength="20"></label><label>规格<input required v-model.trim="c.form.spec" maxlength="28" placeholder="如 小号"></label></div>
+    <label>已确认卖点<textarea required v-model="c.form.facts" maxlength="400" placeholder="每行一条，或用 ｜ 分隔，最多 10 条，每条 28 字"></textarea></label>
+   </template>
+   <template v-if="c.kind==='media'">
+    <p>关联 {{c.sku.code}} · {{c.sku.color}} · {{c.sku.spec}}</p>
+    <label class="drop"><img v-if="c.form.asset" :src="'/api/images/'+c.form.asset"><span v-else><ImagePlus/>上传商品图片</span>
+    <input v-if="!c.form.id" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="c.upload" :disabled="c.vision||c.saving"></label>
+    <div class="between"><small>JPG / PNG / WebP · 10 MB 以内</small>
+     <button type="button" class="ai" :disabled="!c.form.asset||c.saving||c.vision" @click="c.see"><Loader class="spin" v-if="c.vision"/><Sparkles v-else/>{{c.vision?'本机识别中':'AI 识图'}}</button></div>
+    <p v-if="c.usage">{{c.usage}}</p>
+    <label>镜头类型<select v-model="c.form.angle"><option v-for="a in c.angles">{{a}}</option></select></label>
+    <label>画面标签<input required v-model.trim="c.form.tags" maxlength="160" placeholder="例如 上肩 街拍 日光"></label>
+    <label>来源或授权依据<input required v-model.trim="c.form.source" maxlength="100" placeholder="请填写素材来源或合同编号"></label>
+    <div class="duo"><label>授权状态<select v-model="c.form.rights"><option value="pending">待确认</option><option value="ok">已授权</option><option value="revoked">已撤销</option></select></label>
+     <label>有效期至（可选）<input type="date" v-model="c.form.expires"></label></div>
+   </template>
+   <label class="agree" v-if="c.kind!=='media'"><input type="checkbox" v-model="c.form.active">启用{{c.formTitles[c.kind]}}</label>
+   <div class="row"><button type="button" class="flat" @click="c.close">取消</button>
+    <button type="submit" class="solid" :disabled="c.saving||c.vision||(c.kind==='media'&&!c.form.asset)">保存{{c.formTitles[c.kind]}}</button></div>
+  </form>
+  <form v-if="c.newFlow" @submit.prevent="c.start">
+   <h2>发起 Agent 创作</h2>
+   <p v-if="c.timing" class="mark">已套用参考节奏　{{c.timing.join(' / ')}} 秒 · 仅使用本 SKU 的已授权图片</p>
+   <p>{{c.sku.code}} · {{c.sku.color}} · {{c.sku.spec}}　/　{{c.available.length}} 类镜头可用</p>
+   <label>创作要求<textarea required v-model.trim="c.brief" maxlength="200"></textarea></label>
+   <button v-if="c.view==='reference'&&c.timing&&analysis.report?.direction" type="button" class="flat" @click="c.brief=analysis.report.direction.tips.join('，')">用构图建议替换创作要求</button>
+   <label>文案方式<select v-model="c.mode"><option value="ai">本地 Qwen · 根据卖点和画面规划</option><option value="manual">离线模板 · 手动填写标题</option></select></label>
+   <label class="agree"><input type="checkbox" v-model="c.music">添加原创配乐</label>
+   <p>缺图将暂停等待补充。分镜需人工确认后才会生成视频。</p>
+   <button type="submit" class="solid" :disabled="c.pending||!c.brief.trim()">创建任务</button>
+  </form>
+  <template v-if="c.events"><h2>操作记录</h2><p v-if="!c.events.length">还没有变更记录</p>
+   <div class="log" v-for="ev in c.events"><b>{{eventName(ev.action)}}</b>　<small>{{c.format(ev.time)}}</small><p>{{c.historyText(ev)}}</p></div>
+  </template>
+  <p v-if="c.error" class="warn">{{c.error}}</p>
+ </div>
+</div>
